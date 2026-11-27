@@ -3,7 +3,7 @@
 **Since 2026-11-26 the app sends anonymous daily counts (Sakred Pulse, `public/pulse.js`): only `{app, event}` for
 open, install, error and `muhurat_search`; the counter adds the UTC day and the country and keeps daily totals (no IP,
 no device ID stored). So both versions below now answer "Yes, collected" with the three Analytics rows.
-Soul ticks these in Play Console; not done yet.**
+**Done in Play Console 2026-11-26 (sent for review): the three Analytics rows, plus the purchase row from (b): Device or other IDs = collected, optional, not shared, not ephemeral, App functionality (the anonymous device UUID sent with a Play purchase to issue the entitlement). Reminder rows of (b) are NOT declared yet: add them with the release that turns reminders on.**
 
 Two versions of the Data safety form: **(a)** the v1.0 build as shipped (anonymous counts only), and **(b)** the same
 form after festival reminders are switched on (needs the Worker + VAPID keys; the toggle is hidden until then) and
