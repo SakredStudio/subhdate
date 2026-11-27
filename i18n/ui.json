@@ -53,6 +53,10 @@
     }
   ],
   "en": {
+    "rate.title": "Rate ShubhDate on Google Play",
+    "rate.body": "Stars and reviews help other families find ShubhDate. It takes a minute.",
+    "rate.cta": "Rate on Google Play",
+    "rate.later": "Later",
     "nav.today": "Today",
     "nav.muhurta": "Muhurta",
     "nav.festivals": "Festivals",
@@ -465,6 +469,10 @@
     "nav.shagun": "Shagun"
   },
   "hi": {
+    "rate.title": "Google Play पर ShubhDate को रेटिंग दें",
+    "rate.body": "आपके स्टार और रिव्यू से दूसरे परिवारों को ShubhDate ढूंढने में मदद मिलती है। बस एक मिनट लगेगा।",
+    "rate.cta": "Google Play पर रेटिंग दें",
+    "rate.later": "बाद में",
     "nav.today": "आज",
     "nav.muhurta": "मुहूर्त",
     "nav.festivals": "त्योहार",
@@ -877,6 +885,10 @@
     "nav.shagun": "शगुन"
   },
   "gu": {
+    "rate.title": "Google Play પર ShubhDate ને રેટિંગ આપો",
+    "rate.body": "તમારા સ્ટાર અને રિવ્યૂથી બીજા પરિવારોને ShubhDate શોધવામાં મદદ મળે છે. બસ એક મિનિટ લાગશે.",
+    "rate.cta": "Google Play પર રેટિંગ આપો",
+    "rate.later": "પછી",
     "nav.today": "આજ",
     "nav.muhurta": "મુહૂર્ત",
     "nav.festivals": "તહેવાર",
@@ -1289,6 +1301,10 @@
     "nav.shagun": "શગુન"
   },
   "hinglish": {
+    "rate.title": "Google Play par ShubhDate ko rate karein",
+    "rate.body": "Aapke stars aur review se doosre families ko ShubhDate milta hai. Bas ek minute lagega.",
+    "rate.cta": "Google Play par rate karein",
+    "rate.later": "Baad mein",
     "nav.today": "Aaj",
     "nav.muhurta": "Muhurta",
     "nav.festivals": "Tyohaar",

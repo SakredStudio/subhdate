@@ -15,6 +15,7 @@ import { isEntitled, useStore, consumeReport } from './entitlement.ts';
 import { refreshIfStale, restorePurchases, isPlayBillingAvailable, forgetDevice, openManageSubscriptions } from './billing.ts';
 import { loadEntitlement } from './entitlement.ts';
 import { pushAvailable, enableReminders, disableReminders, remindersOn } from './push.ts';
+import { loadNudges, saveNudges, recordOpen, recordSearch, rateNudgeDue } from './nudges.ts';
 import './report.css';
 const ENGINE_VERSION = '0.1.0';
 const BASE = import.meta.env.BASE_URL;
@@ -92,6 +93,17 @@ async function isPlayApp(): Promise<boolean> {
 const grahaCard = (medium: string, cls: string) => `<a class="${cls} graha-promo" href="${GRAHA_URL}?utm_source=shubhdate&amp;utm_medium=${medium}" target="_blank" rel="noopener">
   <img src="${BASE}report-lotus.webp" width="72" height="72" alt="">
   <span class="graha-txt"><span class="label">${esc(t('graha.label'))}</span><b>${esc(t('graha.title'))}</b><span class="small muted">${esc(t('graha.body'))}</span><span class="graha-cta">${esc(t('graha.cta'))} ›</span></span></a>`;
+// One plain rating card on Today, Play-installed app only, after real use (see nudges.ts). Local counters only.
+const localDay = () => new Intl.DateTimeFormat('en-CA').format(new Date());
+saveNudges(recordOpen(loadNudges(), localDay()));
+async function mountRateCard(host: Element | null) {
+  if (!host || !(await isPlayApp()) || !host.isConnected) return;
+  if (!rateNudgeDue(loadNudges(), localDay(), new Date(), { inPlayApp: true })) return;
+  host.innerHTML = `<div class="card rate-card" role="note"><b>${esc(t('rate.title'))}</b><p class="small muted">${esc(t('rate.body'))}</p>
+    <div class="row" style="border:0;gap:8px;justify-content:flex-start"><a class="btn btn-gold btn-small" id="rate-now" href="${PLAY_URL}" target="_blank" rel="noopener">${esc(t('rate.cta'))}</a><button class="btn btn-outline btn-small" id="rate-later" type="button">${esc(t('rate.later'))}</button></div></div>`;
+  host.querySelector('#rate-now')!.addEventListener('click', () => { saveNudges({ ...loadNudges(), rate: 'done' }); setTimeout(() => { host.innerHTML = ''; }, 0); });
+  host.querySelector('#rate-later')!.addEventListener('click', () => { saveNudges({ ...loadNudges(), rateSnoozedAt: new Date().toISOString() }); host.innerHTML = ''; });
+}
 /** Fills a placeholder with the Graha card unless this is the Play app. The slot stays empty until that is known. */
 async function mountGrahaPromo(host: Element | null, medium: string, cls = 'card') {
   if (!host || await isPlayApp()) return;
@@ -206,6 +218,7 @@ async function renderToday() {
   <div class="hero">${heroArt}<h1>${esc(fmtDate(date))}</h1><p class="muted small">${esc(d.vara.label)} · ${esc(S.city.name)}</p>
     <div class="row" style="justify-content:center;gap:8px;border:0"><button class="btn btn-outline btn-small" id="prev">‹ ${t('today.prev')}</button><button class="btn btn-outline btn-small" id="tod">${t('today.todayBtn')}</button><button class="btn btn-outline btn-small" id="next">${t('today.next')} ›</button></div></div>
   ${showInstallBanner ? `<div class="banner ios-banner" id="ios-bar"><span class="small">📲 ${esc(t('ios.banner'))}</span><div style="display:flex;gap:6px;align-items:center;flex-shrink:0"><button class="btn btn-gold btn-small" id="ios-install" type="button">${esc(t('common.install'))}</button><button class="btn btn-outline btn-small" id="ios-dismiss" type="button" aria-label="${esc(t('common.close'))}">✕</button></div></div>` : ''}
+  <div id="rate-slot"></div>
   ${isDiaspora ? `<div class="banner">🌏 ${t('today.diaspora')}</div>` : ''}
   ${todayFests.length ? `<div class="card gold"><div class="label">${t('today.festival')}</div>${todayFests.map((f: any) => `<h2>${esc(f.name)}</h2><p class="small muted">${esc(f.tithiLabel ?? '')}${f.window ? ` · ${t('fest.window')} ${fmtTime(f.window.start)}–${fmtTime(f.window.end)}` : ''}${f.moonrise ? ` · ${t('fest.moonrise')} ${fmtTime(f.moonrise)}` : ''}${f.diaspora?.differs ? `<br>${t('fest.differs', { date: fmtDate(f.diaspora.delhiDate) })}` : ''}${f.noteText ? `<br>${esc(f.noteText)}` : ''}</p>`).join('')}</div>` : ''}
   <div class="card">
@@ -249,6 +262,7 @@ async function renderToday() {
   <div id="graha-slot"></div>
   <p class="small dim center">Lahiri ayanamsa · ${S.sunrise === 'limb' ? 'upper-limb sunrise' : 'disc-centre sunrise'} · astronomy-engine · <a href="#/about">${t('settings.about')}</a></p>`;
   void mountGrahaPromo(view.querySelector('#graha-slot'), 'today');
+  void mountRateCard(view.querySelector('#rate-slot'));
   view.querySelector('#prev')!.addEventListener('click', () => { todayDate = addIso(todayDate, -1); renderToday(); });
   view.querySelector('#next')!.addEventListener('click', () => { todayDate = addIso(todayDate, 1); renderToday(); });
   view.querySelector('#tod')!.addEventListener('click', () => { todayDate = todayIso(); renderToday(); });
@@ -287,7 +301,7 @@ async function renderMuhurta() {
     if (!req.from || !req.to || req.to < req.from) return toast('Check dates');
     if ((new Date(req.to).getTime() - new Date(req.from).getTime()) / 86400000 > 400) return toast('Max 400 days');
     results.innerHTML = `<div class="card"><p class="muted">${t('muhurta.finding')}</p><div class="skeleton"></div><div class="skeleton"></div></div>`;
-    try { lastResult = await call('muhurta', { req, lang: S.lang }); lastReq = req; } catch (e: any) { results.innerHTML = `<div class="card">Error: ${esc(e.message)}</div>`; return; }
+    try { lastResult = await call('muhurta', { req, lang: S.lang }); lastReq = req; saveNudges(recordSearch(loadNudges())); try { (window as any).sakredPulse?.track('muhurat_search'); } catch { /* counts must never break the app */ } } catch (e: any) { results.innerHTML = `<div class="card">Error: ${esc(e.message)}</div>`; return; }
     renderResults(results);
   };
   view.querySelector('#find')!.addEventListener('click', run);

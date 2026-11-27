@@ -54,7 +54,7 @@ npm run validate    # engine vs golden, with tolerances
 ## Privacy
 
 Birth details, saved dates and settings live in your browser (IndexedDB / localStorage) and are never sent anywhere.
-There is no server, no analytics and no account.
+There is no account. The app sends only anonymous daily counts (opens, installs, errors, muhurat searches) to Sakred Pulse: `{app, event}`, nothing that identifies a person (`public/pulse.js`).
 
 ## Status
 

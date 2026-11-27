@@ -1,6 +1,11 @@
 # Data safety, content rating and declarations (Play Console → App content)
 
-Two versions of the Data safety form: **(a)** the v1.0 build as shipped (nothing collected), and **(b)** the same
+**Since 2026-11-26 the app sends anonymous daily counts (Sakred Pulse, `public/pulse.js`): only `{app, event}` for
+open, install, error and `muhurat_search`; the counter adds the UTC day and the country and keeps daily totals (no IP,
+no device ID stored). So both versions below now answer "Yes, collected" with the three Analytics rows.
+Soul ticks these in Play Console; not done yet.**
+
+Two versions of the Data safety form: **(a)** the v1.0 build as shipped (anonymous counts only), and **(b)** the same
 form after festival reminders are switched on (needs the Worker + VAPID keys; the toggle is hidden until then) and
 after Play Billing products exist. Submit (a) now; re-submit as (b) with the release that enables reminders.
 Keep the app consistent with this file: it is the truth table (see also `docs/WORKER.md` and `privacy.html`).
@@ -9,13 +14,21 @@ Keep the app consistent with this file: it is the truth table (see also `docs/WO
 
 | Question | Answer |
 |---|---|
-| Does your app collect or share any of the required user data types? | **No** |
-| Is all of the user data collected by your app encrypted in transit? | n/a (nothing collected). If the form insists: Yes (HTTPS only) |
-| Do you provide a way for users to request that their data is deleted? | n/a; if asked: Yes (clear Settings / uninstall removes everything, which is on the device only) |
-| Data types | none |
+| Does your app collect or share any of the required user data types? | **Yes** (anonymous counts only; shared: No) |
+| Is all of the user data collected by your app encrypted in transit? | Yes (HTTPS only) |
+| Do you provide a way for users to request that their data is deleted? | The counts are daily totals not tied to a person, so there is nothing per user to delete; everything else is on the device (clear Settings / uninstall removes it) |
 
-Why "No" is true for v1.0:
-- The app has no server, no account, no analytics SDK and no ads SDK. The only network requests are the app's own
+**Collected (Soul ticks these in Play Console; not done yet):**
+
+| Data type (Play category) | Collected | Shared | Optional | Purpose | Ephemeral | Deletable |
+|---|---|---|---|---|---|---|
+| App activity → App interactions (counts of opens and muhurat searches) | Yes | No | No (required) | Analytics | No | Not tied to a person: daily totals only, nothing to delete per user |
+| App info and performance → Diagnostics (a count of errors, one per page load) | Yes | No | No (required) | Analytics | No | Not tied to a person |
+| Location → Approximate location (country only, read by the counter from the request; no coordinates) | Yes | No | No (required) | Analytics | No | Not tied to a person |
+
+What is and is not collected in (a):
+- The app has no account and no ads SDK. Its only analytics is the anonymous counter above (`{app, event}`; nothing
+  typed, searched or entered is sent). The only other network requests are the app's own
   static files from shubhdate.sakredstudio.ca (GitHub Pages) and the Google Fonts stylesheet (Google receives the usual request
   metadata for fonts, as for any website; Play's form does not count it as app data collection).
 - Birth date, time and place (personal info) are entered optionally and stored only in the browser's local storage on
@@ -33,12 +46,16 @@ Why "No" is true for v1.0:
 |---|---|---|---|---|---|---|
 | Device or other IDs → the Web Push endpoint and keys (browser-issued, anonymous) | Yes | No | Yes (only if the user turns reminders on) | App functionality (delivering reminders) | No (stored until the user turns reminders off) | Yes: the Settings toggle deletes it from the server |
 | Location → Approximate location (home-city coordinates rounded to 0.01°, with time zone; not GPS) | Yes | No | Yes | App functionality (festival dates depend on local sunrise) | No | Yes (same toggle) |
-| App info and performance → none | No | | | | | |
+| App activity → App interactions (counts of opens and muhurat searches) | Yes | No | No (required) | Analytics | No | Not tied to a person: daily totals only, nothing to delete per user |
+| App info and performance → Diagnostics (a count of errors, one per page load) | Yes | No | No (required) | Analytics | No | Not tied to a person |
+| Location → Approximate location (country only, read by the counter from the request; no coordinates) | Yes | No | No (required) | Analytics | No | Not tied to a person |
 | Personal info → none (no name, email, phone) | No | | | | | |
 | Financial info → **Purchase history is handled by Google Play**, not collected by the app. The app sends the Play purchase token and an anonymous device UUID to the ShubhDate server to issue the entitlement; the server stores a hash of the token and the UUID | Yes (Device or other IDs: the anonymous device UUID) | No | Yes (only on purchase) | App functionality (unlocking the purchase) | No | On request (support email) |
 
 Language, region preset and reminder topics are also sent with the subscription; they are app settings, not a Play data
 category, and are listed in `privacy.html` anyway.
+
+The three Analytics rows are the same anonymous counts as in (a); keep them in (b).
 
 **Shared:** nothing is shared with third parties. Google Play (billing) and the push service (Google FCM for Chrome on
 Android) act as processors for their own functions.

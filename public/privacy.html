@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>ShubhDate · Privacy policy</title>
-  <meta name="description" content="ShubhDate privacy policy: no account, no analytics, no ads; birth data stays on your device.">
+  <meta name="description" content="ShubhDate privacy policy: no account, no ads, anonymous daily counts only; birth data stays on your device.">
   <meta name="theme-color" content="#F7F0E3">
   <link rel="icon" href="icons/icon-192.png" type="image/png">
   <style>
@@ -33,15 +33,16 @@
 <main>
   <a class="brand" href="./"><img src="icons/mark-84.png" alt=""><span>ShubhDate</span></a>
   <h1>Privacy policy</h1>
-  <p class="muted small">ShubhDate by Sakred Studio (17899181 Canada Inc.), Toronto. Effective 2026-10-17. Applies to the web app at shubhdate.sakredstudio.ca (formerly sakredstudio.github.io/subhdate) and the Android app (package com.sakredstudio.shubhdate), which is the same web app in a Trusted Web Activity.</p>
+  <p class="muted small">ShubhDate by Sakred Studio (17899181 Canada Inc.), Toronto. Effective 2026-11-26. Applies to the web app at shubhdate.sakredstudio.ca (formerly sakredstudio.github.io/subhdate) and the Android app (package com.sakredstudio.shubhdate), which is the same web app in a Trusted Web Activity.</p>
 
   <div class="card">
     <h2>The short version</h2>
     <ul>
-      <li>There is <b>no account</b>, no analytics, no advertising SDK and no tracking of any kind.</li>
-      <li>Every panchang and muhurta is <b>computed on your device</b>. Your searches never leave it.</li>
+      <li>There is <b>no account</b> and no advertising SDK.</li>
+      <li><b>Anonymous counts</b>: the app counts opens, installs, errors and how often a muhurat search is run, as daily totals by country. No names, phone numbers, device IDs, birth details or anything you type or search for are sent. No advertising, no cookies, no third-party scripts.</li>
+      <li>Every panchang and muhurta is <b>computed on your device</b>. What you search for never leaves it; only the count that a search happened does.</li>
       <li><b>Birth details</b> (date, time, place) are stored only in your browser's local storage and are never transmitted.</li>
-      <li>The only network requests the app makes are for its own files, the Google Fonts stylesheet, and the two optional features below, which you turn on yourself.</li>
+      <li>The only network requests the app makes are for its own files, the Google Fonts stylesheet, the anonymous counts above, and the two optional features below, which you turn on yourself.</li>
     </ul>
   </div>
 
@@ -54,6 +55,11 @@
       <li><b>Sharing</b> a muhurta or a report uses your device's share sheet or WhatsApp; the text is composed on your device.</li>
       <li><b>Printing</b> a Muhurta Report uses your device's print dialog ("Save as PDF"); the PDF is made on your device.</li>
     </ul>
+  </div>
+
+  <div class="card">
+    <h2>Anonymous counts</h2>
+    <p>Each time the app opens, is installed, hits an error, or finishes a muhurat search, it sends one small message to the Sakred Pulse counter (a Cloudflare Worker run by Sakred Studio). The message holds only the app name ("shubhdate") and the event name. The counter adds the day and the country the request came from and keeps daily totals; it does not store your IP address, a device ID or anything else. No names, phone numbers, birth details or the dates and events you search for are ever sent. There are no cookies, no advertising and no third-party analytics scripts.</p>
   </div>
 
   <div class="card">
@@ -76,7 +82,7 @@
 
   <div class="card">
     <h2>Children</h2>
-    <p>ShubhDate is not designed for children and is rated for adults; it collects no personal information from anyone.</p>
+    <p>ShubhDate is not designed for children and is rated for adults; it collects no personal information from anyone (the anonymous counts above are not tied to a person).</p>
   </div>
 
   <div class="card">

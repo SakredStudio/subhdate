@@ -17,7 +17,7 @@ export function aboutHtml(t: (k: string) => string): string {
   </ul></div>
   <div class="card"><h3>Verification</h3><p class="small">6 cities × 60 days checked against Swiss Ephemeris (7,160 checks, 100% within tolerance) and 15 hand-read Drik Panchang pages (sunrise, moonrise, tithi/nakshatra/yoga ends, Rahu kaal, Choghadiya all within a minute). Regional disagreement between panchangs is normal: sunrise convention, ayanamsa variant and amanta/purnimanta naming explain nearly all of it.</p></div>
   <div class="card"><h3>Open source</h3><p class="small">The engine is MIT-licensed: <a href="https://github.com/SakredStudio/subhdate" target="_blank" rel="noopener">github.com/SakredStudio/subhdate</a>. The app's design and copy are proprietary.</p><p class="small">City list: <a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a> (cities15000), licensed <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, with hand-curated additions.</p></div>
-  <p class="small dim">ShubhDate by Sakred Studio (1789918 Canada Inc.), Toronto. No ads, no account, no tracking.</p>`;
+  <p class="small dim">ShubhDate by Sakred Studio (17899181 Canada Inc.), Toronto. No ads, no account. Only anonymous daily counts (opens, installs, errors, muhurat searches by country).</p>`;
 }
 export function privacyHtml(t: (k: string) => string): string {
   return `<a href="#/settings" class="small">‹ ${t('nav.settings')}</a><h1>${t('privacy.title')}</h1>
@@ -25,7 +25,8 @@ export function privacyHtml(t: (k: string) => string): string {
     <li><b>Birth details</b> (date, time, place) are stored only in this browser's local storage and used only to compute your janma nakshatra, Tara bala and Chandra bala on this device. They are never transmitted. Clear them any time in Settings.</li>
     <li><b>Saved dates</b> and computed days are cached in this browser's IndexedDB so the app works offline.</li>
     <li><b>Location</b> is used only if you tap "Use my location", only to pick the nearest city, and is not stored beyond the chosen coordinates.</li>
-    <li>There is <b>no account</b>, no analytics and no advertising SDK. The only network requests are for the app files, the Google Fonts stylesheet, and the two optional features below, which you turn on yourself.</li>
+    <li>There is <b>no account</b> and no advertising SDK. The only network requests are for the app files, the Google Fonts stylesheet, the anonymous counts below, and the two optional features below, which you turn on yourself.</li>
+    <li><b>Anonymous counts</b>: the app counts opens, installs, errors and how often a muhurat search is run, as daily totals by country. No names, phone numbers, device IDs, birth details or anything you type or search for are sent. No advertising, no cookies, no third-party scripts.</li>
     <li>Sharing a muhurta or printing a report uses your device's share sheet, WhatsApp or print dialog; the text and the PDF are composed on your device.</li>
     <li><b>Festival and vrat reminders</b> (optional, off by default): when you turn them on in Settings, the app sends your push endpoint, your home city's coordinates and time zone, your language, region and chosen topics to the ShubhDate reminder server (a Cloudflare Worker) so it can send the notifications. Birth details are never sent. Turning the toggle off deletes the subscription from the server.</li>
     <li><b>Purchases in the Android app</b>: Google Play Billing handles the payment; ShubhDate never sees your payment details. The app sends Google's purchase token and an anonymous device id to the ShubhDate server, which stores a hash of the token and that id, never a name or email.</li>

@@ -38,7 +38,7 @@ LANGUAGES
 Hindi, Gujarati, English and Hinglish in full; Marathi, Tamil, Telugu, Bengali and Kannada interface in beta.
 
 PRIVACY
-No account, no ads, no analytics, no tracking. Birth details never leave your phone. Works offline after the first open. Optional festival reminders, when you turn them on, store only your push endpoint, city coordinates and language.
+No account, no ads, no tracking. Only anonymous counts are kept, never anything that identifies you. Birth details never leave your phone. Works offline after the first open. Optional festival reminders, when you turn them on, store only your push endpoint, city coordinates and language.
 
 ShubhDate is made by Sakred Studio in Toronto for families in India and across the diaspora. It does not predict outcomes; it reads the panchang the way a careful pandit would and shows you its reasons.
 
