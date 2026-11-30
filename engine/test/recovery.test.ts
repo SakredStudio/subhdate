@@ -216,6 +216,9 @@ describe('small rules', () => {
     expect(isAndroidWebView('Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148')).toBe(false);
     expect(isAndroidWebView('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36')).toBe(false);
     expect(isAndroidWebView('')).toBe(false); expect(isAndroidWebView(undefined)).toBe(false);
+    // A social app's in-app browser is the website, not the Play app: buying on the website stays open there.
+    expect(isAndroidWebView('Mozilla/5.0 (Linux; Android 15; Pixel 8 Build/AP3A; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0.0.0 Mobile Safari/537.36 Instagram 359.0.0.59.89 Android')).toBe(false);
+    expect(isAndroidWebView('Mozilla/5.0 (Linux; Android 14; SM-A546E Build/UP1A; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/130.0.0.0 Mobile Safari/537.36 [FB_IAB/FB4A;FBAV/489.0.0.66.81;]')).toBe(false);
   });
   it("India's old zone name reads as Asia/Kolkata; other zones are left alone", () => {
     expect(normTz('Asia/Calcutta')).toBe('Asia/Kolkata');

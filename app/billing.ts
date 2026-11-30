@@ -29,9 +29,12 @@ export function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
     p.then(v => { clearTimeout(h); resolve(v); }, e => { clearTimeout(h); reject(e); });
   });
 }
-/** An Android WebView ("; wv)" in the user agent). The Play app falls back to a WebView when Chrome is missing;
- *  Play Billing does not work there, and nothing else may be sold inside an app installed from Play. */
-export const isAndroidWebView = (ua: string | null | undefined): boolean => /Android/i.test(ua ?? '') && /; wv\)/.test(ua ?? '');
+/** An Android WebView ("; wv)" in the user agent) that is NOT a social app's in-app browser. The Play app falls
+ *  back to a plain WebView when Chrome is missing; Play Billing does not work there, and nothing else may be sold
+ *  inside an app installed from Play. Instagram, Facebook, WhatsApp and the like also browse in a WebView, but a
+ *  visitor arriving from a post there is on the website and may buy on it, so those are left out. */
+const IN_APP_BROWSER = /Instagram|FBAN|FBAV|FB_IAB|WhatsApp|Line\/|Twitter|TikTok|musical_ly|Snapchat|Pinterest|LinkedInApp|GSA\//;
+export const isAndroidWebView = (ua: string | null | undefined): boolean => /Android/i.test(ua ?? '') && /; wv\)/.test(ua ?? '') && !IN_APP_BROWSER.test(ua ?? '');
 
 let svc: DigitalGoodsService | null | undefined;
 async function service(): Promise<DigitalGoodsService | null> {
