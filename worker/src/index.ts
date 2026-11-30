@@ -317,7 +317,10 @@ export default {
       if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: ackCors(reqOrigin) });
       if (req.method !== 'POST') return json({ ok: false, error: 'not_found' }, 404, ackCors(reqOrigin));
       const sa = serviceAccount(env);
-      const r = await handleAck(await req.json().catch(() => null), reqOrigin, sa ? { getProduct: (pkg, sku, token) => getProduct(sa, pkg, sku, token), acknowledgeProduct: (pkg, sku, token) => acknowledgeProduct(sa, pkg, sku, token) } : null)
+      const r = await handleAck(await req.json().catch(() => null), reqOrigin, sa ? {
+        getProduct: (pkg, sku, token) => getProduct(sa, pkg, sku, token), acknowledgeProduct: (pkg, sku, token) => acknowledgeProduct(sa, pkg, sku, token),
+        getSubscription: (pkg, token) => getSubscription(sa, pkg, token), acknowledgeSubscription: (pkg, sku, token) => acknowledgeSubscription(sa, pkg, sku, token),
+      } : null)
         .catch((e: any) => ({ status: 502, body: { ok: false, error: 'play_api_error', detail: String(e?.message ?? e).slice(0, 200) } }));
       return json(r.body, r.status, ackCors(reqOrigin));
     }

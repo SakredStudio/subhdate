@@ -49,9 +49,52 @@ describe('acknowledging a sibling app purchase', () => {
     expect((await handleAck(CHANDA, '', d)).status).toBe(403);
     expect((await handleAck(null, ORIGIN, d)).status).toBe(400);
     expect(d.acked).toEqual([]);
-    expect(Object.keys(ACK_APPS)).toEqual(['com.sakredstudio.chanda', 'com.sakredstudio.plata']);
+    expect(Object.keys(ACK_APPS)).toContain('com.sakredstudio.kilat');
+    expect(Object.keys(ACK_APPS)).not.toContain('com.sakredstudio.shubhdate');   // ShubhDate acknowledges in its own claim route
+  });
+  it('every listed app has its own https origin on our domains', () => {
+    const origins = Object.values(ACK_APPS).map(a => a.origin);
+    expect(new Set(origins).size).toBe(origins.length);
+    for (const o of origins) expect(o).toMatch(/^https:\/\/[a-z]+\.sakred(studio|fire)\.ca$/);
   });
   it('503 when the Play key is not set', async () => expect((await handleAck(CHANDA, ORIGIN, null)).status).toBe(503));
+});
+
+describe('acknowledging a subscription (Kal Pakka, Artha)', () => {
+  const FUB = { pkg: 'com.sakredstudio.followupbuddy', sku: 'fub_pro_monthly', token: TOKEN };
+  const FUB_ORIGIN = 'https://followup.sakredstudio.ca';
+  function subDeps(sub: any, o: { status?: number; ackOk?: boolean } = {}) {
+    const acked: string[] = [];
+    const d: AckDeps & { acked: string[] } = {
+      acked,
+      getProduct: async () => { throw new Error('a subscription must not be looked up as a product'); },
+      acknowledgeProduct: async () => { throw new Error('nope'); },
+      getSubscription: async () => (o.status && o.status !== 200 ? { status: o.status, sub: null, error: 'x' } : { status: 200, sub }),
+      acknowledgeSubscription: async (pkg, sku) => { acked.push(`${pkg}/${sku}`); return o.ackOk ?? true; },
+    };
+    return d;
+  }
+  const active = (extra: any = {}) => ({ subscriptionState: 'SUBSCRIPTION_STATE_ACTIVE', acknowledgementState: 'ACKNOWLEDGEMENT_STATE_PENDING', lineItems: [{ productId: 'fub_pro_monthly' }], ...extra });
+  it('acknowledges a new active subscription with the plan the app named', async () => {
+    const d = subDeps(active());
+    expect(await handleAck(FUB, FUB_ORIGIN, d)).toEqual({ status: 200, body: { ok: true } });
+    expect(d.acked).toEqual(['com.sakredstudio.followupbuddy/fub_pro_monthly']);
+  });
+  it('is a no-op yes when already acknowledged', async () => {
+    const d = subDeps(active({ acknowledgementState: 'ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED' }));
+    expect((await handleAck(FUB, FUB_ORIGIN, d)).body).toEqual({ ok: true, already: true });
+    expect(d.acked).toEqual([]);
+  });
+  it('waits on pending, refuses expired, and refuses a token for another plan', async () => {
+    expect((await handleAck(FUB, FUB_ORIGIN, subDeps(active({ subscriptionState: 'SUBSCRIPTION_STATE_PENDING' })))).status).toBe(202);
+    expect((await handleAck(FUB, FUB_ORIGIN, subDeps(active({ subscriptionState: 'SUBSCRIPTION_STATE_EXPIRED' })))).body.error).toBe('not_purchased');
+    expect((await handleAck(FUB, FUB_ORIGIN, subDeps(active({ lineItems: [{ productId: 'artha_pro_yearly' }] })))).status).toBe(400);
+    expect((await handleAck(FUB, FUB_ORIGIN, subDeps(null, { status: 404 }))).body.error).toBe('not_purchased');
+  });
+  it('checks the origin for subscriptions too', async () => {
+    expect((await handleAck(FUB, ORIGIN, subDeps(active()))).status).toBe(403);
+    expect((await handleAck({ pkg: 'com.sakredfire.sidestack', sku: 'artha_pro_yearly', token: TOKEN }, 'https://app.sakredfire.ca', subDeps(active({ lineItems: [{ productId: 'artha_pro_yearly' }] })))).status).toBe(200);
+  });
 });
 
 describe('the route through the Worker', () => {
