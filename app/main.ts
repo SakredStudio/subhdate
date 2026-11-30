@@ -1,19 +1,20 @@
 // ShubhDate app shell: hash router, settings, screens. Vanilla ES modules; engine runs in a Web Worker.
 import UI from '../i18n/ui.json' with { type: 'json' };
-import { CITIES, searchCities, nearestCity, type City } from './cities.ts';
+import { CITIES, searchCities, nearestCity, normTz, type City } from './cities.ts';
 import { call, dayCached, abandonPending } from './engine-client.ts';
 import { db, type SavedItem } from './db.ts';
 import { aboutHtml, privacyHtml } from './screens/about.ts';
 import { WAITLIST_URL, IS_PLACEHOLDER } from './config.ts';
 import { renderReport } from './screens/report.ts';
 import { closeReport } from './screens/report-shell.ts';
-import { webOffer, startWebCheckout, claimWebPurchase, restoreWebPurchase, takePaidSession, type WebShop } from './webpay.ts';
-import { renderNaam } from './screens/naam.ts';
+import { webOffer, startWebCheckout, claimWebPurchase, restoreWebPurchase, takePaidSession, pendingPaidSession, forgetPaidSession, isFinalClaimError, type WebShop } from './webpay.ts';
+import { renderNaam, openSavedNaam } from './screens/naam.ts';
 import { renderShagun } from './screens/shagun.ts';
 import { humanSource } from './format.ts';
-import { isEntitled, useStore, consumeReport } from './entitlement.ts';
-import { refreshIfStale, restorePurchases, isPlayBillingAvailable, forgetDevice, openManageSubscriptions } from './billing.ts';
+import { isEntitled, isReportUnlocked as reportUnlockedFor, useStore, consumeReport, listMyReports, type MyReport } from './entitlement.ts';
+import { refreshIfStale, restorePurchases, restoreSilently, isPlayBillingAvailable, isAndroidWebView, markBought, forgetDevice, openManageSubscriptions, PurchaseError } from './billing.ts';
 import { loadEntitlement } from './entitlement.ts';
+import { rollToday } from './today-clock.ts';
 import { pushAvailable, enableReminders, disableReminders, remindersOn } from './push.ts';
 import { loadNudges, saveNudges, recordOpen, recordSearch, rateNudgeDue } from './nudges.ts';
 import './report.css';
@@ -26,11 +27,19 @@ interface Settings { lang: Lang; region: 'north' | 'west' | 'south' | 'east' | '
 
 const DEFAULT_CITY = CITIES[0];
 function loadSettings(): Settings {
-  try { const s = JSON.parse(localStorage.getItem('shubhdate.settings') || 'null'); if (s && s.city) return { ...defaults(), ...s }; } catch { /* ignore */ }
+  try {
+    const s = JSON.parse(localStorage.getItem('shubhdate.settings') || 'null');
+    if (s && s.city) {
+      // 'Asia/Calcutta' (the zone's old name, still reported by some phones) must read as India everywhere below.
+      s.city = { ...s.city, tz: normTz(s.city.tz) };
+      if (s.birth?.city) s.birth = { ...s.birth, city: { ...s.birth.city, tz: normTz(s.birth.city.tz) } };
+      return { ...defaults(), ...s };
+    }
+  } catch { /* ignore */ }
   return defaults();
 }
 function defaults(): Settings {
-  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const tz = normTz(Intl.DateTimeFormat().resolvedOptions().timeZone);
   const guess = CITIES.find(c => c.tz === tz) ?? DEFAULT_CITY;
   const lang = (navigator.language || 'en').startsWith('hi') ? 'hi' : (navigator.language || '').startsWith('gu') ? 'gu' : 'en';
   return { lang: lang as Lang, region: tz === 'Asia/Kolkata' ? 'north' : 'diaspora', monthSystem: tz === 'Asia/Kolkata' ? 'purnimanta' : 'purnimanta', sunrise: 'limb', abhijitWed: false, city: guess, birth: null, sankalpaScript: 'deva', onboarded: false, theme: 'paper' };
@@ -83,7 +92,9 @@ async function isPlayApp(): Promise<boolean> {
   if (fromPlayApp === null) {
     let twa = false;
     try {
-      twa = sessionStorage.getItem('shubhdate.twa') === '1' || (document.referrer || '').startsWith('android-app://');
+      // An Android WebView counts too: the Play app falls back to one when Chrome is missing, and nothing but Play
+      // Billing may be sold there, so the website's Stripe buttons must never render in it.
+      twa = sessionStorage.getItem('shubhdate.twa') === '1' || (document.referrer || '').startsWith('android-app://') || isAndroidWebView(navigator.userAgent);
       if (twa) sessionStorage.setItem('shubhdate.twa', '1');
     } catch { /* storage blocked */ }
     fromPlayApp = twa || await isPlayBillingAvailable().catch(() => false);
@@ -177,14 +188,39 @@ function cityPicker(onPick: (c: City) => void) {
     render(); q.focus();
     root.querySelector('#city-locate')!.addEventListener('click', () => {
       if (!navigator.geolocation) return toast('No geolocation');
-      navigator.geolocation.getCurrentPosition(pos => { const near = nearestCity(pos.coords.latitude, pos.coords.longitude); const c: City = { ...near, name: near.name, lat: pos.coords.latitude, lon: pos.coords.longitude, tz: Intl.DateTimeFormat().resolvedOptions().timeZone || near.tz }; pick(c); }, () => toast('Location unavailable'));
+      navigator.geolocation.getCurrentPosition(pos => { const near = nearestCity(pos.coords.latitude, pos.coords.longitude); const c: City = { ...near, name: near.name, lat: pos.coords.latitude, lon: pos.coords.longitude, tz: normTz(Intl.DateTimeFormat().resolvedOptions().timeZone || near.tz) }; pick(c); }, () => toast('Location unavailable'));
     });
   });
 }
-function setCity(c: City) { S.city = c; if (c.tz !== 'Asia/Kolkata' && S.region !== 'diaspora') { /* keep tradition, place changes */ } saveSettings(); updateChrome(); route(); }
+function setCity(c: City) { S.city = { ...c, tz: normTz(c.tz) }; if (S.city.tz !== 'Asia/Kolkata' && S.region !== 'diaspora') { /* keep tradition, place changes */ } saveSettings(); syncToday(); updateChrome(); route(); }
 
 // ---------- Today ----------
 let todayDate = todayIso();
+// What "today" was when we last looked. A phone left open overnight must not keep showing yesterday (today-clock.ts).
+let todayWas = todayDate;
+/** Move the Today screen to the new calendar day, unless the user paged to another date. true = draw it again. */
+function syncToday(): boolean {
+  const r = rollToday({ shown: todayDate, today: todayWas }, todayIso());
+  todayDate = r.shown; todayWas = r.today;
+  return r.changed;
+}
+/** Re-mark which choghadiya and hora are running right now, without redrawing the screen. */
+function refreshNowMarkers() {
+  const now = Date.now();
+  view.querySelectorAll<HTMLElement>('.chog[data-s]').forEach(el => {
+    const on = now >= Number(el.dataset.s) && now < Number(el.dataset.e);
+    el.classList.toggle('now', on);
+    const tag = el.querySelector('.now-tag'); if (tag) tag.textContent = on ? ` · ${t('today.now')}` : '';
+  });
+}
+/** Runs each minute and whenever the app comes back to the foreground. */
+function onClockTick() {
+  if (document.visibilityState !== 'visible' || !S.onboarded) return;
+  const onToday = (document.body.dataset.route || 'today') === 'today';
+  if (syncToday()) { if (onToday) renderToday(); updateDesktopRails(true); return; }
+  if (onToday) refreshNowMarkers();
+  updateDesktopRails(true, true);
+}
 let festCache: { key: string; list: any[] } | null = null;
 async function festivalsFor(from: string, to: string) {
   const key = `${from}|${to}|${S.city.lat}|${S.city.lon}|${S.region}|${S.lang}`;
@@ -207,7 +243,8 @@ async function renderToday() {
   const span = (list: any[], labelKey: string) => list.map((x, i) => `${i ? `<span class="dim">${t('today.then')}</span> ` : ''}<b>${esc(x.label)}</b> <span class="muted">${t('today.till')} ${fmtTimeD(x.end, date)}${x.kshaya ? ' ·' + ' kshaya' : ''}</span>`).join('<br>');
   const masa = S.monthSystem === 'amanta' ? d.masa.amanta : d.masa.purnimanta;
   const other = S.monthSystem === 'amanta' ? d.masa.purnimanta : d.masa.amanta;
-  const chog = (list: any[]) => `<div class="strip">${list.map(c => `<div class="chog ${c.quality} ${inWin(c) ? 'now' : ''}"><div class="n">${esc(c.label)}${inWin(c) ? ` · ${t('today.now')}` : ''}</div><div class="t">${fmtTime(c.start)}–${fmtTime(c.end)}</div></div>`).join('')}</div>`;
+  const span0 = (w: any) => `data-s="${Date.parse(w.start)}" data-e="${Date.parse(w.end)}"`; // read by refreshNowMarkers each minute
+  const chog = (list: any[]) => `<div class="strip">${list.map(c => `<div class="chog ${c.quality} ${inWin(c) ? 'now' : ''}" ${span0(c)}><div class="n">${esc(c.label)}<span class="now-tag">${inWin(c) ? ` · ${t('today.now')}` : ''}</span></div><div class="t">${fmtTime(c.start)}–${fmtTime(c.end)}</div></div>`).join('')}</div>`;
   const win = (w: any) => w ? `${fmtTime(w.start)}–${fmtTime(w.end)}` : '—';
   const flagsHtml = d.flags.filter((f: any) => f.id !== 'rahu_kaal' && f.id !== 'yamaganda' && f.id !== 'gulika' && f.id !== 'durmuhurta' && f.id !== 'varjyam' && f.id !== 'amrit_kaal' && f.id !== 'abhijit' && f.id !== 'brahma_muhurta' && f.id !== 'pradosha').map((f: any) => `<div class="row"><span class="k"><span class="pill ${f.kind === 'auspicious' ? 'good' : f.kind === 'inauspicious' ? 'avoid' : 'info'}">${esc(f.id.replace(/_/g, ' '))}</span></span><span class="v small">${esc(f.text)}${f.window ? `<br><span class="muted">${fmtTimeD(f.window.start, date)}–${fmtTimeD(f.window.end, date)}</span>` : ''}</span></div>`).join('') || `<p class="muted small">—</p>`;
   const isDiaspora = S.city.tz !== 'Asia/Kolkata';
@@ -251,7 +288,7 @@ async function renderToday() {
     <div class="row"><span class="k">${t('today.pradosha')}</span><span class="v">${win(d.kala.pradosha)}</span></div>
   </div>
   <div class="card"><div class="label">${t('today.choghadiya')} · ${t('today.day')}</div>${chog(d.kala.choghadiya.day)}<div class="label">${t('today.choghadiya')} · ${t('today.night')}</div>${chog(d.kala.choghadiya.night)}</div>
-  <div class="card"><div class="label">${t('today.hora')}</div><div class="strip">${[...d.kala.hora.day, ...d.kala.hora.night].map((h: any) => `<div class="chog ${h.quality} ${inWin(h) ? 'now' : ''}"><div class="n">${esc(h.label)}</div><div class="t">${fmtTime(h.start)}</div></div>`).join('')}</div></div>
+  <div class="card"><div class="label">${t('today.hora')}</div><div class="strip">${[...d.kala.hora.day, ...d.kala.hora.night].map((h: any) => `<div class="chog ${h.quality} ${inWin(h) ? 'now' : ''}" ${span0(h)}><div class="n">${esc(h.label)}</div><div class="t">${fmtTime(h.start)}</div></div>`).join('')}</div></div>
   ${bala}
   <div class="card"><div class="label">${t('today.flags')}</div>${flagsHtml}</div>
   <div class="card"><div class="label">${t('today.sankalpa')}</div>
@@ -265,7 +302,7 @@ async function renderToday() {
   void mountRateCard(view.querySelector('#rate-slot'));
   view.querySelector('#prev')!.addEventListener('click', () => { todayDate = addIso(todayDate, -1); renderToday(); });
   view.querySelector('#next')!.addEventListener('click', () => { todayDate = addIso(todayDate, 1); renderToday(); });
-  view.querySelector('#tod')!.addEventListener('click', () => { todayDate = todayIso(); renderToday(); });
+  view.querySelector('#tod')!.addEventListener('click', () => { todayDate = todayWas = todayIso(); renderToday(); });
   view.querySelector('#ios-install')?.addEventListener('click', triggerInstall);
   view.querySelector('#ios-dismiss')?.addEventListener('click', () => { localStorage.setItem(IOS_DISMISS_KEY, '1'); view.querySelector('#ios-bar')?.remove(); });
   view.querySelector('#sk-deva')!.addEventListener('click', () => { S.sankalpaScript = 'deva'; saveSettings(); renderToday(); });
@@ -363,12 +400,32 @@ async function renderFestivals() {
 }
 
 // ---------- Saved ----------
+/** Paid reports this device may still open in full (each used a credit that the current entitlement still carries). */
+async function myOpenReports(): Promise<MyReport[]> {
+  const all = await listMyReports().catch(() => [] as MyReport[]);
+  const dev = localStorage.getItem('shubhdate.devReport') === '1';
+  const out: MyReport[] = [];
+  for (const r of all) if (dev || await reportUnlockedFor(r.key).catch(() => false)) out.push(r);
+  return out;
+}
+const validReq = (req: any) => !!req && typeof req.event === 'string' && typeof req.from === 'string' && typeof req.to === 'string' && !!req.place && typeof req.place.lat === 'number' && typeof req.place.lon === 'number';
+/** Open a paid report again from its stored request: the request reproduces the paid key, so no new credit is used. */
+function openMyReport(r: MyReport) {
+  if (r.kind === 'naam') { if (openSavedNaam(r.req)) location.hash = '#/naam'; return; }
+  if (!validReq(r.req)) return;
+  lastReq = r.req; lastResult = null; // the results list belonged to another search
+  location.hash = '#/report';
+}
 async function renderSaved() {
   const seq = navSeq;
-  const list = await db.listSaved();
+  const [list, mine] = await Promise.all([db.listSaved(), myOpenReports()]);
   if (isStale(seq)) return;
-  view.innerHTML = `<h1>${t('saved.title')}</h1>${list.length ? list.map(s => `<div class="card list-item" style="align-items:center">${scoreRing(s.score)}<div class="body"><div class="title">${EVENT_ICONS[s.event] ?? ''} ${esc(s.eventName)} · ${esc(fmtDate(s.date))}</div><div class="sub">${fmtTime(s.start, s.place.tz)}–${fmtTime(s.end, s.place.tz)} · ${esc(s.place.name)}</div><div class="sub">${s.reasons.slice(0, 2).map(esc).join(' ')}</div></div><button class="btn btn-outline btn-small" data-rm="${esc(s.id)}">${t('saved.remove')}</button></div>`).join('') : `<div class="card center"><img src="${BASE}report-lotus.webp" width="84" height="84" alt="" aria-hidden="true" style="display:block;margin:4px auto 8px"><p class="muted">${t('saved.empty')}</p><a class="btn btn-gold" href="#/muhurta">${t('muhurta.title')}</a></div>`}`;
+  const mineHtml = mine.length ? `<h2>${t('myReports.title')}</h2><p class="small muted">${t('myReports.note')}</p>${mine.map((r, i) => r.kind === 'naam'
+    ? `<div class="card list-item" data-rep="${i}" style="align-items:center"><span class="ico">👶</span><div class="body"><div class="title">${esc(t('naam.reportTitle'))} · ${esc(r.city)}</div><div class="sub">${esc(t('naam.dob'))}: ${esc(fmtDate(r.req.date))}</div></div><span class="chev">›</span></div>`
+    : `<div class="card list-item" data-rep="${i}" style="align-items:center"><span class="ico">${EVENT_ICONS[r.req.event] ?? '📄'}</span><div class="body"><div class="title">${esc(r.label || t('report.title'))} · ${esc(r.city)}</div><div class="sub">${esc(fmtDate(r.req.from))} – ${esc(fmtDate(r.req.to))}</div></div><span class="chev">›</span></div>`).join('')}<h2 class="mt">${t('saved.title')}</h2>` : '';
+  view.innerHTML = `<h1>${t(mine.length ? 'nav.saved' : 'saved.title')}</h1>${mineHtml}${list.length ? list.map(s => `<div class="card list-item" style="align-items:center">${scoreRing(s.score)}<div class="body"><div class="title">${EVENT_ICONS[s.event] ?? ''} ${esc(s.eventName)} · ${esc(fmtDate(s.date))}</div><div class="sub">${fmtTime(s.start, s.place.tz)}–${fmtTime(s.end, s.place.tz)} · ${esc(s.place.name)}</div><div class="sub">${s.reasons.slice(0, 2).map(esc).join(' ')}</div></div><button class="btn btn-outline btn-small" data-rm="${esc(s.id)}">${t('saved.remove')}</button></div>`).join('') : `<div class="card center"><img src="${BASE}report-lotus.webp" width="84" height="84" alt="" aria-hidden="true" style="display:block;margin:4px auto 8px"><p class="muted">${t('saved.empty')}</p><a class="btn btn-gold" href="#/muhurta">${t('muhurta.title')}</a></div>`}`;
   view.querySelectorAll('[data-rm]').forEach(b => b.addEventListener('click', async () => { await db.remove((b as HTMLElement).dataset.rm!); renderSaved(); }));
+  view.querySelectorAll<HTMLElement>('[data-rep]').forEach(el => el.addEventListener('click', () => openMyReport(mine[Number(el.dataset.rep)])));
 }
 
 // ---------- Settings ----------
@@ -376,8 +433,11 @@ async function renderSettings() {
   const seq = navSeq;
   const langs = U.languages as { code: Lang; native: string; en: string; beta?: boolean }[];
   const janma = S.birth ? await call('janma', { birth: birthReq(), lang: S.lang }).catch(() => null) : null;
-  const ent = await loadEntitlement().catch(() => null); const playOk = await isPlayBillingAvailable().catch(() => false);
+  const ent = await loadEntitlement().catch(() => null); const inPlay = await isPlayApp().catch(() => false);
   if (isStale(seq)) return;
+  // "Manage subscription" opens Google Play: only for the Play app, or a visitor whose plan was bought there.
+  const showManage = inPlay || ent?.entitlement.source === 'play';
+  const pendingWeb = !inPlay && !!pendingPaidSession();
   const entLine = ent ? (ent.entitlement.sku === 'family_annual' ? t('settings.famActive', { date: new Date(ent.entitlement.exp * 1000).toLocaleDateString() }) : t('settings.creditsLeft', { n: (ent.entitlement.credits ?? 0) + (ent.entitlement.naam ?? 0) })) : t('settings.noPurchases');
   const shagunLine = ent?.entitlement.shagun || ent?.entitlement.sku === 'shagun_pro' ? ` ${t('settings.shagunPro')}` : '';
   view.innerHTML = `<h1>${t('settings.title')}</h1>
@@ -399,7 +459,8 @@ async function renderSettings() {
     <div class="row" style="border:0;gap:8px"><button class="btn btn-gold" id="bsave">${t('settings.saveBirth')}</button><button class="btn btn-outline btn-small" id="bclear">${t('settings.clearBirth')}</button></div></div>
   ${IS_PLACEHOLDER(WAITLIST_URL) ? '' : `<div class="card"><a class="btn btn-outline" href="${WAITLIST_URL}" target="_blank" rel="noopener">💌 ${t('settings.waitlist')}</a></div>`}
   <div class="card"><div class="label">${t('settings.purchases')}</div><p class="small">${esc(entLine + shagunLine)}</p>
-    <div class="row" style="border:0;gap:8px;flex-wrap:wrap;justify-content:flex-start">${playOk ? `<button class="btn btn-outline btn-small" id="restore">${t('report.restore')}</button>` : ''}${ent?.entitlement.source === 'stripe' ? '' : `<button class="btn btn-outline btn-small" id="manage-sub">${t('settings.manageSub')}</button>`}</div>
+    ${pendingWeb ? `<p class="small">${t('pay.pendingWeb')}</p>` : ''}
+    <div class="row" style="border:0;gap:8px;flex-wrap:wrap;justify-content:flex-start">${pendingWeb ? `<button class="btn btn-gold btn-small" id="pay-retry" type="button">${t('buy.retry')}</button>` : ''}<a class="btn btn-outline btn-small" href="#/saved">${t('myReports.title')}</a><button class="btn btn-outline btn-small" id="restore" type="button">${t('report.restore')}</button>${showManage ? `<button class="btn btn-outline btn-small" id="manage-sub" type="button">${t('settings.manageSub')}</button>` : ''}</div>
     <p class="small muted">${t('settings.purchasesNote')}</p></div>
   <div class="card"><div class="label">${t('settings.yourData')}</div><p class="small">${t('settings.yourDataNote')}</p><button class="btn btn-outline btn-small" id="wipe">${t('settings.deleteData')}</button></div>
   <div class="card"><div class="list-item" id="about"><span class="ico">📖</span><div class="body"><div class="title">${t('settings.about')}</div></div><span class="chev">›</span></div><div class="list-item" id="privacy"><span class="ico">🔒</span><div class="body"><div class="title">${t('settings.privacy')}</div></div><span class="chev">›</span></div></div>
@@ -440,7 +501,8 @@ async function renderSettings() {
   view.querySelector('#bsave')!.addEventListener('click', () => { if (!syncBirth()) return toast(t('naam.noBirth')); toast('✓'); renderSettings(); });
   view.querySelector('#bclear')!.addEventListener('click', () => { S.birth = null; saveSettings(); renderSettings(); });
   view.querySelector('#manage-sub')?.addEventListener('click', openManageSubscriptions);
-  view.querySelector('#restore')?.addEventListener('click', async () => { const n = await restorePurchases(); toast(t('report.restored', { n: String(n) })); if (n) renderSettings(); });
+  view.querySelector('#restore')?.addEventListener('click', async e => { const b = e.currentTarget as HTMLButtonElement; b.disabled = true; const ok = await restoreAll(); toast(t(ok ? 'pay.restoredOk' : 'pay.restoredNone')); if (!isStale(seq)) renderSettings(); });
+  view.querySelector('#pay-retry')?.addEventListener('click', () => { void confirmWebPurchase(true); });
   view.querySelector('#wipe')!.addEventListener('click', () => {
     sheet(`<h3>${t('settings.deleteData')}</h3><p class="small">${t('settings.deleteConfirm')}</p><div class="row" style="border:0;gap:8px"><button class="btn btn-gold" id="wipe-yes">${t('settings.deleteYes')}</button><button class="btn btn-outline" id="wipe-no">${t('common.cancel')}</button></div>`, root => {
       root.querySelector('#wipe-no')!.addEventListener('click', closeSheet);
@@ -477,20 +539,23 @@ function renderWelcome() {
 // ---------- Report gate ----------
 // Full report: Play entitlement (app/entitlement.ts, step 6) or the dev/QA flag. The flag is never shown in the UI.
 useStore({ get: k => db.cacheGet(k), set: (k, v) => db.cacheSet(k, v) });
-async function isReportUnlocked(): Promise<boolean> {
+// The gate is asked about ONE report, by its key: the family plan unlocks it, or it already used a credit (it then
+// stays unlocked on every later render), or an unused credit is left for it. Asking only "is a credit left?" locked
+// a paid report again right after its first render.
+async function isReportUnlocked(key: string): Promise<boolean> {
   if (localStorage.getItem('shubhdate.devReport') === '1') return true;
-  return isEntitled(['report_single', 'family_annual']);
+  return reportUnlockedFor(key);
 }
-async function isNaamUnlocked(): Promise<boolean> {
-  if (localStorage.getItem('shubhdate.devReport') === '1') return true;
-  return isEntitled(['naam_report', 'family_annual']);
-}
+const isNaamUnlocked = isReportUnlocked; // Namakarana keys start with 'naam|' (naamKey in screens/naam.ts)
 // Website purchases (Stripe Checkout, app/webpay.ts). Never inside the Play app: Play Billing is the only rail there.
 // Paying leaves the page, so the muhurta search is parked in sessionStorage and picked up again on the way back.
 const PENDING_REQ_KEY = 'shubhdate.pendingReq';
 async function webShop(): Promise<WebShop | null> {
-  if (await isPlayApp()) return null;
+  // A screen asks for the website's shop only when Play Billing gave it nothing. Inside the Play app that is a
+  // failure to load prices, never a reason to show Stripe (buy-slot.ts shows "could not load, try again").
+  if (await isPlayApp()) throw new PurchaseError('PlayBillingUnavailable');
   const o = await webOffer();
+  if (o.failed) throw new PurchaseError('offline');
   if (!o.enabled) return null;
   return {
     prices: o.prices,
@@ -504,18 +569,61 @@ async function webShop(): Promise<WebShop | null> {
 function resumePendingReport() {
   try {
     const raw = sessionStorage.getItem(PENDING_REQ_KEY); if (!raw) return;
-    sessionStorage.removeItem(PENDING_REQ_KEY);
+    // While a payment is still waiting to be confirmed the parked search is kept, so a reload lands on the same report.
+    if (!/[?&]paid=/.test(location.search) && !pendingPaidSession()) sessionStorage.removeItem(PENDING_REQ_KEY);
     const req = JSON.parse(raw);
-    if (req && typeof req.event === 'string' && typeof req.from === 'string' && typeof req.to === 'string' && req.place && typeof req.place.lat === 'number') lastReq = req;
+    if (validReq(req)) lastReq = req;
   } catch { /* nothing to resume */ }
 }
-/** Back from Stripe ("?paid=<session>"): confirm the payment with the Worker, then show the unlocked screen. */
-function finishWebPurchase() {
-  const session = takePaidSession(); if (!session) return;
-  claimWebPurchase(session).then(r => {
+/** Confirm a website payment with the Worker, then show the unlocked screen. The session id comes from Stripe's
+ *  return link ("?paid=<session>") or, when an earlier try did not get through, from storage (webpay.ts keeps it until
+ *  the claim succeeds). Runs on every start and from "Try again". A failure right after paying, or after "Try again",
+ *  opens the sheet that stays; a quiet retry on a later start does not nag (Settings → Purchases offers it again). */
+let confirmingWeb = false;
+async function confirmWebPurchase(manual = false): Promise<void> {
+  const fromLink = takePaidSession();
+  const session = fromLink ?? pendingPaidSession();
+  if (!session || confirmingWeb) return;
+  if (fromLink) markBought(); // Stripe sent the buyer back: from now on every start asks the Worker what this device owns
+  confirmingWeb = true;
+  try {
+    const r = await claimWebPurchase(session);
+    forgetPaidSession();
+    try { sessionStorage.removeItem(PENDING_REQ_KEY); } catch { /* storage blocked */ }
     toast(t('report.unlocked')); route();
     if (r.restoreCode) sheet(`<h3>${esc(t('report.webCodeTitle'))}</h3><p class="small muted">${esc(t('report.webCodeBody'))}</p><p style="font:600 26px/1.3 ui-monospace,Consolas,monospace;letter-spacing:0.06em;text-align:center;margin:14px 0;user-select:all">${esc(r.restoreCode)}</p><button class="btn btn-gold" data-close type="button">OK</button>`, root => root.querySelector('button[data-close]')?.addEventListener('click', closeSheet));
-  }).catch((e: any) => toast(t('report.webFailed', { err: String(e?.code ?? e?.message ?? 'error') })));
+  } catch (e: any) {
+    const err = String(e?.code ?? e?.message ?? 'error');
+    const final = isFinalClaimError(err);
+    if (final) forgetPaidSession();
+    if (fromLink || manual) showPayError({ err, retry: final ? undefined : () => { void confirmWebPurchase(true); } });
+  } finally { confirmingWeb = false; }
+}
+/** "Restore purchases": claim what Google Play still holds for this phone, confirm a website payment that is still
+ *  waiting, then ask the Worker what this device owns. true when the device ends up with a purchase. */
+async function restoreAll(): Promise<boolean> {
+  try { await restorePurchases(); } catch { /* not the Play app, or offline */ }
+  const session = pendingPaidSession();
+  if (session && !(await isPlayApp().catch(() => false))) {
+    try { await claimWebPurchase(session); forgetPaidSession(); } catch (e: any) { if (isFinalClaimError(e?.code)) forgetPaidSession(); }
+  }
+  await refreshIfStale({ force: true }).catch(() => null);
+  return !!(await loadEntitlement().catch(() => null));
+}
+/** A purchase or its confirmation failed. Not a toast: a sheet that stays until it is closed, says plainly what
+ *  happened, that trying again cannot charge twice, and offers "Try again" and "Restore purchases". */
+function showPayError(o: { err: string; retry?: () => void; stage?: 'start' }) {
+  const why = o.stage === 'start' ? t('pay.errStart', { err: o.err }) : o.err === 'offline' ? t('pay.errOffline') : o.err === 'pending' ? t('pay.errPending') : o.err === 'claimed_by_other_device' ? t('pay.errOtherDevice') : t('pay.errOther', { err: o.err });
+  sheet(`<h3>${esc(t(o.stage === 'start' ? 'pay.startTitle' : 'pay.errTitle'))}</h3><p class="small">${esc(why)}</p><p class="small muted">${esc(t('pay.errSafe'))}</p>
+    <div class="row" style="border:0;gap:8px;flex-wrap:wrap;justify-content:flex-start">${o.retry ? `<button class="btn btn-gold btn-small" id="pe-retry" type="button">${esc(t('buy.retry'))}</button>` : ''}<button class="btn btn-outline btn-small" id="pe-restore" type="button">${esc(t('report.restore'))}</button><button class="btn btn-outline btn-small" id="pe-close" type="button">${esc(t('common.close'))}</button></div>`, root => {
+    root.querySelector('#pe-retry')?.addEventListener('click', () => { closeSheet(); o.retry!(); });
+    root.querySelector('#pe-restore')!.addEventListener('click', async e => {
+      (e.currentTarget as HTMLButtonElement).disabled = true;
+      const ok = await restoreAll();
+      closeSheet(); toast(t(ok ? 'pay.restoredOk' : 'pay.restoredNone')); if (ok) route();
+    });
+    root.querySelector('#pe-close')!.addEventListener('click', closeSheet);
+  });
 }
 async function isShagunUnlocked(): Promise<boolean> {
   if (localStorage.getItem('shubhdate.devReport') === '1') return true;
@@ -531,7 +639,7 @@ function initDesktopBackdrop() {
   bg.innerHTML = ring('left') + ring('right');
 }
 let railKey = '';
-async function updateDesktopRails(force = false) {
+async function updateDesktopRails(force = false, nowOnly = false) {
   if (typeof window === 'undefined' || window.innerWidth < 1100 || !S.onboarded) return;
   const left = document.getElementById('rail-left');
   const right = document.getElementById('rail-right');
@@ -592,6 +700,7 @@ async function updateDesktopRails(force = false) {
         <div class="row"><span class="k">${esc(t('today.moonSign'))}</span><span class="v small">${esc(d.moonRashi.label)}</span></div>
       </div>`;
 
+    if (nowOnly) return; // the minute tick: the right rail (install, festivals, promo) has nothing that moves
     const upcoming = (fests || []).filter((f: any) => f.id !== 'ekadashi' && f.date >= date).slice(0, 4);
     const diffDays = (iso: string) => Math.round((Date.parse(iso) - Date.parse(date)) / 86400000);
     const cntLabel = (iso: string) => { const n = diffDays(iso); return n <= 0 ? t('today.todayBtn') : n === 1 ? '+1d' : `+${n}d`; };
@@ -656,9 +765,13 @@ function route() {
   switch (path) {
     case 'muhurta': return renderMuhurta();
     case 'result': return renderResult(Number(arg));
-    case 'naam': return renderNaam(view, { isCurrent: ((q) => () => !isStale(q))(navSeq), t, lang: S.lang, region: S.region, base: BASE, city: S.city, esc, fmtTime, fmtDate, scoreRing, toast, call, pickCity: cityPicker, webShop, isUnlocked: isNaamUnlocked, onFirstFullRender: (key) => { consumeReport(key).catch(() => null); } });
+    case 'naam': return renderNaam(view, { isCurrent: ((q) => () => !isStale(q))(navSeq), t, lang: S.lang, region: S.region, base: BASE, city: S.city, esc, fmtTime, fmtDate, scoreRing, toast, call, pickCity: cityPicker, webShop, payError: showPayError, isUnlocked: isNaamUnlocked, onFirstFullRender: (key, form) => { consumeReport(key, undefined, undefined, { req: form, label: '', city: form.city.name }).catch(() => null); } });
     case 'shagun': return renderShagun(view, { isCurrent: ((q) => () => !isStale(q))(navSeq), t, lang: S.lang, base: BASE, esc, fmtDate, toast, sheet, closeSheet, isUnlocked: isShagunUnlocked, sub: arg ? [arg, ...rest].join('/') : undefined });
-    case 'report': return renderReport(view, { isCurrent: ((q) => () => !isStale(q))(navSeq), t, lang: S.lang, tz: tz(), cityName: S.city.name, region: S.region, base: BASE, esc, fmtTime, fmtTimeD, fmtDate, scoreRing, toast, call, lastReq, webShop, isUnlocked: isReportUnlocked, onFirstFullRender: () => { consumeReport(reportKey()).catch(() => null); } });
+    case 'report': {
+      // The key and the request are fixed here, for this render: every check and the credit use the same report.
+      const key = reportKey(), req = lastReq;
+      return renderReport(view, { isCurrent: ((q) => () => !isStale(q))(navSeq), t, lang: S.lang, tz: tz(), cityName: S.city.name, region: S.region, base: BASE, esc, fmtTime, fmtTimeD, fmtDate, scoreRing, toast, call, lastReq: req, webShop, payError: showPayError, isUnlocked: () => isReportUnlocked(key), onFirstFullRender: (info) => { consumeReport(key, undefined, undefined, { req, label: info.label, city: info.city }).catch(() => null); } });
+    }
     case 'festivals': return renderFestivals();
     case 'saved': return renderSaved();
     case 'settings': return renderSettings();
@@ -675,9 +788,23 @@ initDesktopBackdrop();
 updateChrome();
 resumePendingReport();
 route();
-finishWebPurchase();
-// A cached entitlement older than the offline grace period is refreshed from the Worker (no-op on the web / offline).
-refreshIfStale().then(() => { if (location.hash.startsWith('#/report')) route(); }).catch(() => null);
+// Paid but not unlocked: recovery on every start, one step after the other so none overwrites another's result.
+// 1. a website payment still waiting to be confirmed (Stripe's return link, or a session kept from an earlier try);
+// 2. inside the Play app, purchases Google Play holds that this device has not unlocked yet;
+// 3. the Worker's current answer for this device when the cached token is stale or expired, or this device has
+//    bought before (also how a refund locks the report again).
+// A screen that shows purchase state is drawn again only if the entitlement actually changed.
+(async () => {
+  const mark = async () => { const e = (await loadEntitlement().catch(() => null))?.entitlement; return e ? `${e.sku}|${e.credits ?? 0}|${e.naam ?? 0}|${e.shagun ? 1 : 0}|${e.exp}` : ''; };
+  await confirmWebPurchase().catch(() => null);
+  const before = await mark();
+  await restoreSilently().catch(() => 0);
+  await refreshIfStale().catch(() => null);
+  if ((await mark()) !== before && ['report', 'naam', 'shagun', 'saved', 'settings'].includes(location.hash.split('/')[1] ?? '')) route();
+})();
+// "Today" follows the calendar: on return to the foreground and each minute while visible (see onClockTick).
+document.addEventListener('visibilitychange', onClockTick);
+setInterval(onClockTick, 60_000);
 if ('serviceWorker' in navigator) {
   // When a new service worker takes over (new deploy), reload once so the page and its assets match the new build.
   const hadController = !!navigator.serviceWorker.controller; let reloaded = false;

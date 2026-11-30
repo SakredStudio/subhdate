@@ -5,6 +5,11 @@ import DATA from './data/cities.json' with { type: 'json' };
 
 export interface City { name: string; region: string; lat: number; lon: number; tz: string; alt?: string[]; pop?: number; }
 
+/** Older browsers and Android builds still report India's zone by its former name. The app decides the default
+ *  tradition, city and the "outside India" notes by comparing against 'Asia/Kolkata', so the alias is mapped here. */
+const TZ_ALIAS: Record<string, string> = { 'Asia/Calcutta': 'Asia/Kolkata' };
+export const normTz = (tz: string | null | undefined): string => (tz && TZ_ALIAS[tz]) || tz || '';
+
 const D = DATA as { tz: string[]; rows: (string | number | string[])[][] };
 export const CITIES: City[] = D.rows.map(r => {
   const c: City = { name: r[0] as string, region: r[1] as string, lat: (r[2] as number) / 1e4, lon: (r[3] as number) / 1e4, tz: D.tz[r[4] as number], pop: r[5] as number };

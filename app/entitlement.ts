@@ -88,8 +88,20 @@ export async function loadEntitlement(now = Date.now(), jwk: JsonWebKey | null =
   const stale = nowS - p.iat > OFFLINE_GRACE_SECONDS;
   return { entitlement: p, stale };
 }
+/** The raw cached token, or null. Lets a slow refresh see that a purchase replaced the token while it was in flight. */
+export async function cachedJws(): Promise<string | null> { return ((await S().get(CACHE_KEY)) as CachedEntitlement | null | undefined)?.jws ?? null; }
+/** What the cache holds right now: nothing, a token that is honoured, one past the offline grace period, or one
+ *  that is no longer honoured at all (expired, or its signature no longer verifies). */
+export async function cacheState(now = Date.now(), jwk: JsonWebKey | null = ENTITLEMENT_PUBLIC_KEY_JWK): Promise<'none' | 'fresh' | 'stale' | 'expired'> {
+  const c = (await S().get(CACHE_KEY)) as CachedEntitlement | null | undefined;
+  if (!c?.jws) return 'none';
+  const r = await loadEntitlement(now, jwk);
+  return !r ? 'expired' : r.stale ? 'stale' : 'fresh';
+}
 /** True when the device may render the full report of the given kind. A stale token still counts (offline grace); the caller refreshes when online.
- *  The family plan unlocks every report; consumable credits are counted per kind minus the reports already consumed locally. */
+ *  The family plan unlocks every report; consumable credits are counted per kind minus the reports already consumed locally.
+ *  This answers "is there an unused credit?". For "may THIS report be shown?" use isReportUnlocked, which also
+ *  honours a report that was already paid for. */
 export async function isEntitled(sku: Sku | Sku[], now = Date.now(), jwk: JsonWebKey | null = ENTITLEMENT_PUBLIC_KEY_JWK): Promise<boolean> {
   if (IS_PLACEHOLDER(jwk as any) && jwk == null) return false;
   const r = await loadEntitlement(now, jwk);
@@ -102,20 +114,68 @@ export async function isEntitled(sku: Sku | Sku[], now = Date.now(), jwk: JsonWe
   for (const w of want) if (w !== 'family_annual' && w !== 'shagun_pro' && creditsLeft(e, w, consumed) > 0) return true;
   return false;
 }
+type ReportKind = 'report_single' | 'naam_report';
+/** Report keys: Namakarana keys start with 'naam|', everything else is a muhurta report. */
+const kindOf = (reportKey: string): ReportKind => reportKey.startsWith('naam|') ? 'naam_report' : 'report_single';
+const totalCredits = (e: Entitlement, kind: Sku): number => kind === 'naam_report' ? (e.naam ?? 0) : kind === 'report_single' ? (e.credits ?? 0) : 0;
 function creditsLeft(e: Entitlement, kind: Sku, consumed: string[]): number {
-  const total = kind === 'naam_report' ? (e.naam ?? 0) : kind === 'report_single' ? (e.credits ?? 0) : 0;
-  const used = consumed.filter(k => (kind === 'naam_report') === k.startsWith('naam|')).length;
-  return total - used;
+  return totalCredits(e, kind) - consumed.filter(k => kindOf(k) === kind).length;
+}
+/** May this exact report be shown in full? Yes with the family plan; yes when this report already used a credit
+ *  (it stays unlocked on every later render, as long as the token is still honoured and still carries that credit:
+ *  after a refund the Worker's token has fewer credits and the most recently unlocked report locks again);
+ *  otherwise only while an unused credit of its kind is left. */
+export async function isReportUnlocked(reportKey: string, now = Date.now(), jwk: JsonWebKey | null = ENTITLEMENT_PUBLIC_KEY_JWK): Promise<boolean> {
+  if (IS_PLACEHOLDER(jwk as any) && jwk == null) return false;
+  const r = await loadEntitlement(now, jwk);
+  if (!r) return false;
+  const e = r.entitlement;
+  if (e.sku === 'family_annual') return true;
+  const kind = kindOf(reportKey);
+  const mine = ((await S().get(CONSUMED_KEY)) as string[] | null ?? []).filter(k => kindOf(k) === kind);
+  const at = reportKey ? mine.indexOf(reportKey) : -1;
+  if (at >= 0) return at < totalCredits(e, kind);
+  return totalCredits(e, kind) - mine.length > 0;
+}
+
+// ---- "My reports": what each used credit paid for, so the report can be opened again (same store as the token) ----
+export interface MyReport {
+  /** the paid key (reportKey() / naamKey() in the app); the stored request reproduces it */
+  key: string;
+  kind: 'muhurta' | 'naam';
+  /** the full request: the muhurta search, or the Namakarana form */
+  req: any;
+  /** event name as shown when it was unlocked ('' for a naming report) */
+  label: string;
+  city: string;
+  /** ISO time the credit was used */
+  createdAt: string;
+}
+export type MyReportMeta = Pick<MyReport, 'req' | 'label' | 'city'>;
+const REPORTS_KEY = 'reports|mine|v1';
+const MAX_REPORTS = 200;
+export async function listMyReports(): Promise<MyReport[]> {
+  const list = (await S().get(REPORTS_KEY)) as MyReport[] | null | undefined;
+  return Array.isArray(list) ? list.filter(r => r && typeof r.key === 'string' && r.req) : [];
+}
+async function rememberReport(reportKey: string, meta: MyReportMeta, now: number): Promise<void> {
+  const list = await listMyReports();
+  if (list.some(r => r.key === reportKey)) return;
+  const item: MyReport = { key: reportKey, kind: kindOf(reportKey) === 'naam_report' ? 'naam' : 'muhurta', req: meta.req, label: meta.label, city: meta.city, createdAt: new Date(now).toISOString() };
+  await S().set(REPORTS_KEY, [item, ...list].slice(0, MAX_REPORTS));
 }
 /** Consume one credit of the given kind when its full report is first rendered. Family plan is unlimited (no-op).
- *  Local bookkeeping only; the Worker's refresh endpoint is the source of truth. Namakarana keys start with 'naam|'. */
-export async function consumeReport(reportKey: string, now = Date.now(), jwk: JsonWebKey | null = ENTITLEMENT_PUBLIC_KEY_JWK): Promise<boolean> {
+ *  Local bookkeeping only; the Worker's refresh endpoint is the source of truth. Namakarana keys start with 'naam|'.
+ *  With `meta`, the report is also written to "My reports" (once), so it can be found and opened again later. */
+export async function consumeReport(reportKey: string, now = Date.now(), jwk: JsonWebKey | null = ENTITLEMENT_PUBLIC_KEY_JWK, meta?: MyReportMeta): Promise<boolean> {
   const r = await loadEntitlement(now, jwk); if (!r) return false;
   if (r.entitlement.sku === 'family_annual') return true;
+  if (!reportKey) return false;
   const consumed: string[] = (await S().get(CONSUMED_KEY)) ?? [];
-  if (consumed.includes(reportKey)) return true; // already paid for this exact report
-  const kind: Sku = reportKey.startsWith('naam|') ? 'naam_report' : 'report_single';
-  if (creditsLeft(r.entitlement, kind, consumed) <= 0) return false;
-  await S().set(CONSUMED_KEY, [...consumed, reportKey]);
+  if (!consumed.includes(reportKey)) {
+    if (creditsLeft(r.entitlement, kindOf(reportKey), consumed) <= 0) return false;
+    await S().set(CONSUMED_KEY, [...consumed, reportKey]);
+  }
+  if (meta) await rememberReport(reportKey, meta, now).catch(() => null); // already paid for this exact report: make sure it is listed
   return true;
 }

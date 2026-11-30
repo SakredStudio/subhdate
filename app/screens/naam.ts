@@ -2,10 +2,10 @@
 // shareable "Welcome, {name}" card, naming-ceremony dates, and a printable report gated by the naam_report credit
 // (Play Billing inside the TWA; the web shows the preview and explains). Birth details stay on this device.
 import { humanSource } from '../format.ts';
-import { isPlayBillingAvailable, listProducts, purchase, restorePurchases, formatPrice, PurchaseError, openManageSubscriptions } from '../billing.ts';
+import { openManageSubscriptions } from '../billing.ts';
 import { loadEntitlement, getDeviceId } from '../entitlement.ts';
 import type { WebShop } from '../webpay.ts';
-import { webBuyHtml, wireWebBuy } from './web-buy.ts';
+import { fillBuySlot, buyLoadingHtml, type PayErr } from './buy-slot.ts';
 import { loadReportFonts, reportDeck, reportToolbar, mountReport, closeReport, slideTitle, label, heading, kv, list, chunk, licenceRef } from './report-shell.ts';
 
 export interface NaamCity { name: string; lat: number; lon: number; tz: string; region?: string }
@@ -18,10 +18,16 @@ export interface NaamCtx {
   scoreRing: (n: number) => string; toast: (m: string) => void;
   call: (op: string, args: any) => Promise<any>;
   pickCity: (onPick: (c: NaamCity) => void) => void;
-  isUnlocked: () => Promise<boolean>; onFirstFullRender?: (key: string) => void;
-  /** the website's Stripe checkout; resolves null inside the Play app or while it is not set up */
+  /** asked with this birth's report key (naamKey): a report that already used a credit stays unlocked */
+  isUnlocked: (key: string) => Promise<boolean>;
+  /** called when the full report is opened; main.ts uses a credit the first time and lists it under "My reports" */
+  onFirstFullRender?: (key: string, form: NaamForm) => void;
+  /** the website's Stripe checkout; resolves null while it is not set up, rejects when its prices could not be loaded or this is the Play app */
   webShop?: () => Promise<WebShop | null>;
+  /** the error sheet that stays (a failed purchase or confirmation) */
+  payError?: (e: PayErr) => void;
 }
+export type NaamForm = Form;
 interface Form { date: string; time: string | null; unk?: boolean; city: NaamCity; gender: 'boy' | 'girl' | 'any'; }
 const FORM_KEY = 'shubhdate.naam';
 function loadForm(): Form | null { try { return JSON.parse(localStorage.getItem(FORM_KEY) || 'null'); } catch { return null; } }
@@ -30,6 +36,12 @@ export const naamKey = (f: Form) => `naam|${f.date}|${f.time || 'x'}|${f.city.la
 
 let last: { form: Form; r: any } | null = null;
 export function lastNaamForm(): Form | null { return last?.form ?? loadForm(); }
+/** "My reports": put a stored birth back into the form, so opening #/naam shows it (and its paid report) again. */
+export function openSavedNaam(form: Form): boolean {
+  if (!form || typeof form.date !== 'string' || !form.date || !form.city || typeof form.city.lat !== 'number' || typeof form.city.lon !== 'number') return false;
+  saveForm(form); last = null;
+  return true;
+}
 
 export async function renderNaam(view: HTMLElement, c: NaamCtx) {
   const { t, esc } = c;
@@ -130,7 +142,8 @@ async function renderResult(out: HTMLElement, form: Form, r: any, c: NaamCtx) {
   const days = `<div class="card"><div class="label">${t('naam.muhurta')}</div><p class="small muted">${t('naam.muhurtaNote')}</p>
     ${r.days.slice(0, 5).map((d: any) => `<div class="list-item"><div class="body"><div class="title"><b>${esc(c.fmtDate(d.date))}</b> <span class="small muted">· ${esc(d.headline)}</span></div><div class="sub">${d.windows.slice(0, 2).map((w: any) => `${c.fmtTime(w.start, form.city.tz)}–${c.fmtTime(w.end, form.city.tz)}${w.choghadiya ? ` · ${esc(w.choghadiya)}` : ''}`).join(' · ')}</div></div>${c.scoreRing(d.score)}</div>`).join('')}
     ${r.days.length ? '' : `<p class="small muted">—</p>`}</div>`;
-  const defaultReportCard = `<div class="card gold"><div class="label">${t('naam.report')}</div><p class="small">${t('naam.reportIntro')}</p><p class="small muted">${t('naam.locked')}</p></div>`;
+  // Until the purchase state is known the card holds a neutral "Loading price…" line (never a stale sales sentence).
+  const defaultReportCard = `<div class="card gold"><div class="label">${t('naam.report')}</div><p class="small">${t('naam.reportIntro')}</p>${buyLoadingHtml(t)}</div>`;
   out.innerHTML = `${r.janma.ambiguous ? `<div class="banner">${t('naam.ambiguous')}</div>` : ''}${r.candidates.map(cand).join('')}<div id="n-card"></div>${days}<div id="n-report-slot">${defaultReportCard}</div><p class="small dim">${r.sources.map((s: string) => esc(humanSource(s))).join(' · ')}</p>`;
 
   const bindBox = (box: HTMLElement) => {
@@ -154,33 +167,19 @@ async function renderResult(out: HTMLElement, form: Form, r: any, c: NaamCtx) {
   };
   out.querySelectorAll<HTMLElement>('.naam-pada-box').forEach(bindBox);
 
-  const unlocked = await c.isUnlocked().catch(() => false);
-  let products: any[] = [];
-  if (!unlocked) { try { if (await isPlayBillingAvailable()) products = await listProducts(); } catch { products = []; } }
-  // Show whatever Google Play returns: before this, a missing naam_report hid the Family plan and Restore buttons too.
-  const prod = products.find(p => p.itemId === 'naam_report'), fam = products.find(p => p.itemId === 'family_annual');
+  // Unlocked for THIS birth (its key): a naming report that already used its credit opens again, also after "Back".
+  const unlocked = await c.isUnlocked(naamKey(form)).catch(() => false);
   const ent = unlocked ? await loadEntitlement().catch(() => null) : null;
-  const shop = !unlocked && !products.length ? await c.webShop?.().catch(() => null) ?? null : null;
-  const webBuy = shop ? webBuyHtml(shop, 'naam_report', 'naam.buy', t) : '';
   if (c.isCurrent?.() === false) return;
   const slot = out.querySelector('#n-report-slot');
   if (!slot) return;
+  // The card is painted at once; when locked, its buy block is filled afterwards (buy-slot.ts), never before.
   slot.innerHTML = `<div class="card ${unlocked ? '' : 'gold'}"><div class="label">${t('naam.report')}</div><p class="small">${t('naam.reportIntro')}</p>
-    ${unlocked ? `<button class="btn btn-gold" id="n-report">📄 ${t('naam.openReport')}</button>${ent?.entitlement.sku === 'family_annual' && ent.entitlement.source !== 'stripe' ? `<p class="small muted"><a href="#" id="n-manage">${t('settings.manageSub')}</a></p>` : ''}` : prod || fam ? `<div class="row" style="border:0;gap:8px;flex-wrap:wrap;justify-content:flex-start">${prod ? `<button class="btn btn-gold btn-small" id="n-buy">${t('naam.buy', { price: formatPrice(prod) })}</button>` : ''}${fam ? `<button class="btn btn-outline btn-small" id="n-buy-fam">${t('report.buyFamily', { price: formatPrice(fam) })}</button>` : ''}<button class="btn btn-outline btn-small" id="n-restore">${t('report.restore')}</button></div><p class="small muted">${t('report.playNote')}</p>` : webBuy || `<p class="small muted">${t('naam.locked')}</p>`}</div>`;
-  slot.querySelector('#n-report')?.addEventListener('click', () => { c.onFirstFullRender?.(naamKey(form)); renderReport(form, r, c); });
-  slot.querySelector('#n-buy')?.addEventListener('click', async (e) => {
-    const b = e.currentTarget as HTMLButtonElement; b.disabled = true;
-    try { await purchase('naam_report'); c.toast(t('report.unlocked')); renderResult(out, form, r, c); }
-    catch (err: any) { b.disabled = false; if (!(err instanceof PurchaseError && err.code === 'cancelled')) c.toast(t('report.buyFailed', { err: String(err?.code ?? err?.message ?? 'error') })); }
-  });
-  if (shop && webBuy) wireWebBuy(slot, shop, 'naam', { t, toast: c.toast, onUnlocked: () => renderResult(out, form, r, c) });
+    ${unlocked ? `<button class="btn btn-gold" id="n-report">📄 ${t('naam.openReport')}</button>${ent?.entitlement.sku === 'family_annual' && ent.entitlement.source === 'play' ? `<p class="small muted"><a href="#" id="n-manage">${t('settings.manageSub')}</a></p>` : ''}` : `<div id="n-buy-slot">${buyLoadingHtml(t)}</div>`}</div>`;
+  slot.querySelector('#n-report')?.addEventListener('click', () => { c.onFirstFullRender?.(naamKey(form), form); renderReport(form, r, c); });
   slot.querySelector('#n-manage')?.addEventListener('click', e => { e.preventDefault(); openManageSubscriptions(); });
-  slot.querySelector('#n-buy-fam')?.addEventListener('click', async (e) => {
-    const b = e.currentTarget as HTMLButtonElement; b.disabled = true;
-    try { await purchase('family_annual'); c.toast(t('report.unlocked')); renderResult(out, form, r, c); }
-    catch (err: any) { b.disabled = false; if (!(err instanceof PurchaseError && err.code === 'cancelled')) c.toast(t('report.buyFailed', { err: String(err?.code ?? err?.message ?? 'error') })); }
-  });
-  slot.querySelector('#n-restore')?.addEventListener('click', async () => { const n = await restorePurchases(); c.toast(t('report.restored', { n: String(n) })); if (n) renderResult(out, form, r, c); });
+  const buySlot = slot.querySelector<HTMLElement>('#n-buy-slot');
+  if (buySlot) void fillBuySlot({ slot: buySlot, single: 'naam_report', singleLabelKey: 'naam.buy', scopeKey: 'naam.scopeNote', back: 'naam', t, toast: c.toast, payError: c.payError, webShop: c.webShop, isCurrent: c.isCurrent, onUnlocked: () => { void renderResult(out, form, r, c); } });
 }
 
 // ---- Welcome card: 1080x1350 PNG drawn on a canvas, shared with navigator.share or downloaded ----

@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import { webcrypto } from 'node:crypto';
-import { signToken, verifyToken, cacheEntitlement, loadEntitlement, isEntitled, consumeReport, clearEntitlement, OFFLINE_GRACE_SECONDS, type Entitlement } from '../../app/entitlement.ts';
+import { signToken, verifyToken, cacheEntitlement, loadEntitlement, isEntitled, isReportUnlocked, consumeReport, listMyReports, cacheState, clearEntitlement, OFFLINE_GRACE_SECONDS, type Entitlement } from '../../app/entitlement.ts';
 
 const subtle = webcrypto.subtle as unknown as SubtleCrypto;
 let pub: JsonWebKey, priv: JsonWebKey, otherPub: JsonWebKey;
@@ -40,7 +40,7 @@ describe('entitlement tokens (ES256)', () => {
     expect(await loadEntitlement(e.exp * 1000 + 1000, pub)).toBeNull();
     await clearEntitlement(); expect(await isEntitled('family_annual', now, pub)).toBe(false);
   });
-  it('single report: one credit, consumed on first full render, same report stays unlocked', async () => {
+  it('single report: one credit, used on the first full render; no unused credit is left afterwards', async () => {
     const e = mk({ sku: 'report_single', credits: 1 }); const jws = await signToken(e, priv, subtle);
     await cacheEntitlement(jws, e);
     expect(await isEntitled('report_single', now, pub)).toBe(true);
@@ -48,7 +48,107 @@ describe('entitlement tokens (ES256)', () => {
     expect(await consumeReport('vivaha|delhi|2026-11-21', now, pub)).toBe(true);
     expect(await consumeReport('vivaha|delhi|2026-11-21', now, pub)).toBe(true);
     expect(await consumeReport('griha|mumbai|2027-01-01', now, pub)).toBe(false);
+    // isEntitled answers "is an unused credit left?", and there is none. Whether THIS report may be shown is the
+    // question isReportUnlocked answers (next block). Asking isEntitled for that is what re-locked paid reports.
     expect(await isEntitled('report_single', now, pub)).toBe(false);
+    expect(await isReportUnlocked('vivaha|delhi|2026-11-21', now, pub)).toBe(true); // the same report stays unlocked
+    await clearEntitlement();
+  });
+});
+
+describe('the report gate is asked about one report, by its key', () => {
+  const A = 'vivaha|2026-11-21|2027-01-20|28.61,77.21', B = 'griha_pravesh|2027-01-01|2027-03-01|19.08,72.88';
+  it('a paid report stays unlocked on its second and every later render', async () => {
+    const e = mk({ sku: 'report_single', credits: 1 }); await cacheEntitlement(await signToken(e, priv, subtle), e);
+    expect(await isReportUnlocked(A, now, pub)).toBe(true);          // first render: a credit is left
+    expect(await consumeReport(A, now, pub)).toBe(true);             // ...and is used
+    expect(await isReportUnlocked(A, now, pub)).toBe(true);          // second render: still unlocked
+    expect(await consumeReport(A, now, pub)).toBe(true);
+    expect(await isReportUnlocked(A, now, pub)).toBe(true);          // third render
+    expect(await isReportUnlocked(A, now + 5 * 86400_000, pub)).toBe(true); // days later, token still honoured
+    await clearEntitlement();
+  });
+  it('a different report with no credit left is locked', async () => {
+    const e = mk({ sku: 'report_single', credits: 1 }); await cacheEntitlement(await signToken(e, priv, subtle), e);
+    await consumeReport(A, now, pub);
+    expect(await isReportUnlocked(B, now, pub)).toBe(false);
+    expect(await isReportUnlocked('', now, pub)).toBe(false);
+    // a muhurta credit never opens a naming report
+    expect(await isReportUnlocked('naam|2026-10-01|x|43.65,-79.38', now, pub)).toBe(false);
+    await clearEntitlement();
+  });
+  it('naming reports are counted on their own, and stay unlocked the same way', async () => {
+    const N = 'naam|2026-10-01|06:15|43.65,-79.38';
+    const e = mk({ sku: 'report_single', credits: 1, naam: 1 }); await cacheEntitlement(await signToken(e, priv, subtle), e);
+    await consumeReport(A, now, pub);
+    expect(await isReportUnlocked(N, now, pub)).toBe(true);
+    await consumeReport(N, now, pub);
+    expect(await isReportUnlocked(N, now, pub)).toBe(true);
+    expect(await isReportUnlocked('naam|2026-10-02|06:15|43.65,-79.38', now, pub)).toBe(false);
+    expect(await isReportUnlocked(A, now, pub)).toBe(true);
+    await clearEntitlement();
+  });
+  it('the family plan is unaffected: every report, nothing consumed', async () => {
+    const e = mk(); await cacheEntitlement(await signToken(e, priv, subtle), e);
+    expect(await isReportUnlocked(A, now, pub)).toBe(true);
+    expect(await consumeReport(A, now, pub, { req: { event: 'vivaha' }, label: 'Wedding', city: 'Delhi' })).toBe(true);
+    expect(await isReportUnlocked(A, now, pub)).toBe(true);
+    expect(await isReportUnlocked(B, now, pub)).toBe(true);
+    expect(await isReportUnlocked('naam|2026-10-01|x|43.65,-79.38', now, pub)).toBe(true);
+    expect(await listMyReports()).toEqual([]); // no credit was used, so nothing is listed
+    await clearEntitlement();
+  });
+  it('needs a token that is still honoured: no token, an expired one or a wrong key locks a consumed report', async () => {
+    const e = mk({ sku: 'report_single', credits: 1, exp: nowS + 86400 }); await cacheEntitlement(await signToken(e, priv, subtle), e);
+    await consumeReport(A, now, pub);
+    expect(await isReportUnlocked(A, now, pub)).toBe(true);
+    expect(await cacheState(now, pub)).toBe('fresh');
+    expect(await isReportUnlocked(A, now, otherPub)).toBe(false);
+    expect(await isReportUnlocked(A, (e.exp + 10) * 1000, pub)).toBe(false);
+    expect(await cacheState((e.exp + 10) * 1000, pub)).toBe('expired');
+    await clearEntitlement();
+    expect(await isReportUnlocked(A, now, pub)).toBe(false);
+    expect(await cacheState(now, pub)).toBe('none');
+  });
+  it('after a refund the token carries fewer credits: the report unlocked last locks again, the earlier one stays', async () => {
+    const two = mk({ sku: 'report_single', credits: 2 }); await cacheEntitlement(await signToken(two, priv, subtle), two);
+    await consumeReport(A, now, pub); await consumeReport(B, now, pub);
+    expect(await isReportUnlocked(A, now, pub)).toBe(true); expect(await isReportUnlocked(B, now, pub)).toBe(true);
+    const one = mk({ sku: 'report_single', credits: 1 }); await cacheEntitlement(await signToken(one, priv, subtle), one);
+    expect(await isReportUnlocked(A, now, pub)).toBe(true);
+    expect(await isReportUnlocked(B, now, pub)).toBe(false);
+    await clearEntitlement();
+  });
+});
+
+describe('"My reports": a used credit remembers what it paid for', () => {
+  const req = { event: 'vivaha', from: '2026-11-21', to: '2027-01-20', place: { name: 'New Delhi', lat: 28.6139, lon: 77.209, tz: 'Asia/Kolkata' }, strictness: 'standard' };
+  const keyOf = (q: typeof req) => `${q.event}|${q.from}|${q.to}|${q.place.lat.toFixed(2)},${q.place.lon.toFixed(2)}`; // reportKey() in app/main.ts
+  const key = keyOf(req);
+  it('stores the key, the full request, the event label, the city and the date, once', async () => {
+    const e = mk({ sku: 'report_single', credits: 1, naam: 1 }); await cacheEntitlement(await signToken(e, priv, subtle), e);
+    expect(await consumeReport(key, now, pub, { req, label: 'Wedding', city: 'New Delhi' })).toBe(true);
+    expect(await consumeReport(key, now + 1000, pub, { req, label: 'Wedding', city: 'New Delhi' })).toBe(true); // second render
+    const list = await listMyReports();
+    expect(list).toHaveLength(1);
+    expect(list[0]).toEqual({ key, kind: 'muhurta', req, label: 'Wedding', city: 'New Delhi', createdAt: new Date(now).toISOString() });
+    // the stored request reproduces the paid key, so opening it again (also a month later) needs no new credit
+    expect(keyOf(list[0].req)).toBe(key);
+    expect(await isReportUnlocked(keyOf(list[0].req), now + 30 * 86400_000, pub)).toBe(true);
+    // a naming report is listed too, newest first
+    const form = { date: '2026-10-01', time: '06:15', city: { name: 'Toronto', lat: 43.6532, lon: -79.3832, tz: 'America/Toronto' }, gender: 'any' };
+    expect(await consumeReport('naam|2026-10-01|06:15|43.65,-79.38', now + 2000, pub, { req: form, label: '', city: 'Toronto' })).toBe(true);
+    expect((await listMyReports()).map(r => r.kind)).toEqual(['naam', 'muhurta']);
+  });
+  it('a report that could not use a credit is not listed; one unlocked before this update is listed when opened again', async () => {
+    expect(await consumeReport('yatra|2027-02-01|2027-02-10|19.08,72.88', now, pub, { req: { event: 'yatra' }, label: 'Travel', city: 'Mumbai' })).toBe(false);
+    expect((await listMyReports()).some(r => r.label === 'Travel')).toBe(false);
+    await clearEntitlement();
+    const e = mk({ sku: 'report_single', credits: 1 }); await cacheEntitlement(await signToken(e, priv, subtle), e);
+    await consumeReport('vahana|2026-12-01|2026-12-31|23.02,72.57', now, pub); // as the old code did: no details kept
+    expect((await listMyReports()).some(r => r.key.startsWith('vahana|'))).toBe(false);
+    await consumeReport('vahana|2026-12-01|2026-12-31|23.02,72.57', now, pub, { req: { event: 'vahana' }, label: 'Vehicle', city: 'Ahmedabad' });
+    expect((await listMyReports()).some(r => r.key.startsWith('vahana|'))).toBe(true);
     await clearEntitlement();
   });
 });

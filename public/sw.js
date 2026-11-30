@@ -1,6 +1,16 @@
 /* ShubhDate service worker: offline shell. Precaches the entry, then caches every same-origin asset on first
    use (hashed Vite assets are immutable). Network-first for navigation so updates land on the next visit. */
-const VERSION = 'shubhdate-v23';
+const VERSION = 'shubhdate-v24';
+/* SHELL-RULES-START (engine/test/sw-shell.test.ts evaluates these two functions) */
+/** Is this navigation for the app itself: the app root, or its index.html? `scopePath` is the service worker's scope path ('/'). */
+function isAppShell(pathname, scopePath) {
+  return pathname === scopePath || pathname === scopePath + 'index.html';
+}
+/** May this navigation response replace the cached app shell? Only the app's own page, answered 2xx, not through a redirect. */
+function shouldCacheShell(pathname, scopePath, res) {
+  return isAppShell(pathname, scopePath) && !!res && res.ok === true && res.redirected !== true;
+}
+/* SHELL-RULES-END */
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/mark-84.png', './hero.webp', './report-lotus.webp', './privacy.html', './refunds.html', './pulse.js'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL).catch(() => null)).then(() => self.skipWaiting()));
@@ -17,8 +27,18 @@ self.addEventListener('fetch', (e) => {
   if (!sameOrigin && !isFont) return;
   if (req.mode === 'navigate') {
     // cache: 'no-cache' revalidates with GitHub Pages every time, so a new deploy is never hidden behind the 10-minute HTTP cache.
-    e.respondWith(fetch(req, { cache: 'no-cache' }).then(res => { const copy = res.clone(); caches.open(VERSION).then(c => c.put('./index.html', copy)); return res; })
-      .catch(() => caches.match('./index.html').then(r => r || caches.match('./'))));
+    const scopePath = new URL(self.registration.scope).pathname;
+    const shell = isAppShell(url.pathname, scopePath);
+    e.respondWith(fetch(req, { cache: 'no-cache' }).then(res => {
+      // Only the app's own entry page, fetched cleanly, may become the offline shell. Before v24 every navigation
+      // was saved as index.html, so opening refunds.html or privacy.html, or getting an error page or a redirect,
+      // replaced the cached app with the wrong page.
+      if (shouldCacheShell(url.pathname, scopePath, res)) { const copy = res.clone(); caches.open(VERSION).then(c => c.put('./index.html', copy)); }
+      return res;
+    }).catch(() => shell
+      ? caches.match('./index.html').then(r => r || caches.match('./'))
+      // another page of the site (privacy, refunds): its own precached copy, else the app
+      : caches.match(req, { ignoreSearch: true }).then(r => r || caches.match('./index.html'))));
     return;
   }
   e.respondWith(caches.match(req).then(hit => hit || fetch(req).then(res => {
