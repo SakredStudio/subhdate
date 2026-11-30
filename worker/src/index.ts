@@ -7,6 +7,7 @@ import { acknowledgeProduct, acknowledgeSubscription, consumeProduct, getProduct
 import { SKUS, ONE_TIME, CONSUMABLE, issueToken, judgeProduct, judgeSubscription, payloadFor, rtdnAction, type EntRow, type Sku } from './entitle.ts';
 import { sendWebPush } from './webpush.ts';
 import { createCheckoutSession, getCheckoutSession, verifyWebhook } from './stripe.ts';
+import { handleAck, ackCors } from './ack.ts';
 import { webOffer, priceIdFor, newPurchaseCode, normaliseCode, isSessionId, judgeSession, webhookAction, PRODUCT_LABEL, CHECKOUT_TERMS, type SessionVerdict } from './web.ts';
 
 export interface Env {
@@ -310,8 +311,17 @@ export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     reqOrigin = req.headers.get("origin") ?? "";
     const url = new URL(req.url);
-    if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(env) });
     const p = url.pathname;
+    // Purchase acknowledgement for the small sibling apps (ack.ts): their own origins, nothing stored.
+    if (p === '/v1/play/ack') {
+      if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: ackCors(reqOrigin) });
+      if (req.method !== 'POST') return json({ ok: false, error: 'not_found' }, 404, ackCors(reqOrigin));
+      const sa = serviceAccount(env);
+      const r = await handleAck(await req.json().catch(() => null), reqOrigin, sa ? { getProduct: (pkg, sku, token) => getProduct(sa, pkg, sku, token), acknowledgeProduct: (pkg, sku, token) => acknowledgeProduct(sa, pkg, sku, token) } : null)
+        .catch((e: any) => ({ status: 502, body: { ok: false, error: 'play_api_error', detail: String(e?.message ?? e).slice(0, 200) } }));
+      return json(r.body, r.status, ackCors(reqOrigin));
+    }
+    if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(env) });
     if (p === '/' || p === '/health') return json({ ok: true, service: 'shubhdate-api', time: nowS(), play: !!env.PLAY_SERVICE_ACCOUNT, signing: !!env.ENTITLEMENT_PRIVATE_KEY_JWK, push: !!env.VAPID_PRIVATE_KEY, stripe: !!env.STRIPE_SECRET_KEY, stripeWebhook: !!env.STRIPE_WEBHOOK_SECRET, web: webOffer(env, signingReady(env)).enabled });
     if (p === '/v1/entitlement/claim' && req.method === 'POST') return claim(req, env);
     if (p === '/v1/entitlement/refresh' && req.method === 'POST') return refresh(req, env);
