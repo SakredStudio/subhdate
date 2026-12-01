@@ -65,6 +65,69 @@ export function moonSidereal(d: Date): number {
 export function planetSidereal(p: PlanetName, d: Date): number {
   return norm360(planetTropical(p, d) - ayanamsaAt(d));
 }
+// ---- Lunar nodes (Rahu / Ketu) --------------------------------------------------------------------------
+// 'mean': Meeus, Astronomical Algorithms 2nd ed., ch. 47, mean longitude of the ascending node (mean equinox of
+//   date). T is in Julian centuries of TT; using UT moves the node by < 0.0001 deg. Nutation in longitude is
+//   added so it sits on the same footing as the other bodies (true equinox, true Lahiri ayanamsa), which makes
+//   sidereal = mean node - mean ayanamsa, as Swiss Ephemeris sidereal mode does.
+// 'true': the osculating node, as Swiss Ephemeris SE_TRUE_NODE: the line where the plane of the Moon's
+//   instantaneous geocentric orbit (r x v) cuts the true ecliptic of date. (Meeus' 5-term series was tried and
+//   is up to 23' off, so it is not used.)
+export type NodeMode = 'mean' | 'true';
+function meanNodeMeeus(T: number): number {
+  return 125.0445479 - 1934.1362891 * T + 0.0020754 * T * T + T * T * T / 467441 - T * T * T * T / 60616000;
+}
+function trueNodeTropical(d: Date): number {
+  const rot = A.Rotation_EQJ_ECT(d);
+  const pos = (t: Date) => A.RotateVector(rot, A.GeoMoon(t));
+  const h = 60_000; // +-1 minute central difference
+  const r = pos(d), a = pos(new Date(d.getTime() - h)), b = pos(new Date(d.getTime() + h));
+  const v = { x: b.x - a.x, y: b.y - a.y, z: b.z - a.z };
+  const hx = r.y * v.z - r.z * v.y, hy = r.z * v.x - r.x * v.z;   // angular momentum, x and y parts
+  return norm360(Math.atan2(hx, -hy) * 180 / Math.PI);           // ascending node longitude = atan2(hx, -hy)
+}
+/** Tropical (true equinox of date) longitude of Rahu, the Moon's ascending node, in degrees. */
+export function rahuTropical(d: Date, mode: NodeMode = 'mean'): number {
+  if (mode === 'true') return trueNodeTropical(d);
+  const jd = jdFromDate(d);
+  const T = (jd - 2451545.0) / 36525;
+  return norm360(meanNodeMeeus(T) + nutation(jd).dpsi / 3600);
+}
+/** Sidereal (Lahiri) longitude of Rahu. Mean node by default (Lahiri ephemeris / most panchang software). */
+export function rahuSidereal(d: Date, mode: NodeMode = 'mean'): number {
+  return norm360(rahuTropical(d, mode) - ayanamsaAt(d));
+}
+/** Ketu is always exactly opposite Rahu. */
+export function ketuSidereal(d: Date, mode: NodeMode = 'mean'): number {
+  return norm360(rahuSidereal(d, mode) + 180);
+}
+
+// ---- Lagna (ascendant) ---------------------------------------------------------------------------------
+/** True obliquity of the ecliptic in degrees (IAU 1980 mean obliquity, Meeus 22.2, plus nutation in obliquity). */
+export function trueObliquity(jd: number): number {
+  const T = (jd - 2451545.0) / 36525;
+  const eps0 = 84381.448 - 46.815 * T - 0.00059 * T * T + 0.001813 * T * T * T; // arcsec
+  return (eps0 + nutation(jd).deps) / 3600;
+}
+/**
+ * Tropical ascendant (true equinox of date), degrees: the ecliptic point rising on the eastern horizon.
+ * Meeus ch. 13/14:  tan(asc) = cos(LST) / -(sin(LST) cos(eps) + tan(lat) sin(eps)), quadrant from atan2.
+ * Valid for both hemispheres (lat < 0 for Sydney/Auckland); undefined inside the polar circles, where some
+ * ecliptic degrees never rise (no diaspora city is affected).
+ */
+export function lagnaTropical(d: Date, place: Pick<Place, 'lat' | 'lon'>): number {
+  const jd = jdFromDate(d);
+  const r = Math.PI / 180;
+  const lst = norm360(A.SiderealTime(d) * 15 + place.lon) * r;   // apparent local sidereal time = RAMC
+  const eps = trueObliquity(jd) * r;
+  const phi = place.lat * r;
+  return norm360(Math.atan2(Math.cos(lst), -(Math.sin(lst) * Math.cos(eps) + Math.tan(phi) * Math.sin(eps))) / r);
+}
+/** Sidereal (Lahiri) ascendant, degrees. */
+export function lagnaSidereal(d: Date, place: Pick<Place, 'lat' | 'lon'>): number {
+  return norm360(lagnaTropical(d, place) - ayanamsaAt(d));
+}
+
 /** Moon minus Sun elongation in degrees [0, 360). Ayanamsa cancels. This is the tithi angle. */
 export function elongation(d: Date): number {
   return norm360(moonTropical(d) - sunTropical(d));
