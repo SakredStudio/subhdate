@@ -5,6 +5,10 @@ main = "src/index.ts"
 compatibility_date = "2026-10-01"
 compatibility_flags = ["nodejs_compat"]
 
+# Workers Logs (free plan, 3-day retention): lets us see /v1/play/ack outcomes. Logs never hold a purchase token.
+[observability]
+enabled = true
+
 [[d1_databases]]
 binding = "DB"
 database_name = "shubhdate"

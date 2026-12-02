@@ -317,11 +317,14 @@ export default {
       if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: ackCors(reqOrigin) });
       if (req.method !== 'POST') return json({ ok: false, error: 'not_found' }, 404, ackCors(reqOrigin));
       const sa = serviceAccount(env);
-      const r = await handleAck(await req.json().catch(() => null), reqOrigin, sa ? {
+      const ackBody: any = await req.json().catch(() => null);
+      const r = await handleAck(ackBody, reqOrigin, sa ? {
         getProduct: (pkg, sku, token) => getProduct(sa, pkg, sku, token), acknowledgeProduct: (pkg, sku, token) => acknowledgeProduct(sa, pkg, sku, token),
         getSubscription: (pkg, token) => getSubscription(sa, pkg, token), acknowledgeSubscription: (pkg, sku, token) => acknowledgeSubscription(sa, pkg, sku, token),
       } : null)
         .catch((e: any) => ({ status: 502, body: { ok: false, error: 'play_api_error', detail: String(e?.message ?? e).slice(0, 200) } }));
+      // One line per attempt so failures are visible in Workers Logs. App, product and outcome only: never the token.
+      console.log('play_ack', JSON.stringify({ pkg: String(ackBody?.pkg ?? '').slice(0, 60), sku: String(ackBody?.sku ?? '').slice(0, 40), origin: reqOrigin.slice(0, 60), status: r.status, error: r.body.error ?? null, already: (r.body as any).already ?? false, detail: r.body.detail ?? null }));
       return json(r.body, r.status, ackCors(reqOrigin));
     }
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(env) });
