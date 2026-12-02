@@ -3,25 +3,25 @@
 // Roles: Ashtakoota is defined for a bride and a groom (Varna, Vashya, Gana read direction). The functions keep the
 // classical roles; the UI lets the couple choose which person goes in which slot and says so.
 //
-// What is certain and what is not (2026-11-30):
-// - Varna, Tara, Graha Maitri, Bhakoot and Nadi follow fixed rules that every source agrees on. Graha Maitri is
-//   computed from natural friendship and reproduces the published 7x7 table cell for cell.
-// - Vashya, Gana and the friendly/neutral cells of Yoni DIFFER between published sources and software. The tables
-//   below are the defaults; TABLE_STATUS marks them, and docs/handoffs/GUNA-MILAN-DRIK-CHECK-2026-11-30.md lists the
-//   made-up birth pairs to check against Drik Panchang by hand before any paid report uses them.
-// - The score is the raw Ashtakoota total, as Drik Panchang shows it. Dosha cancellations (Nadi, Bhakoot) and
-//   Mangal dosha are listed in `notes` and never change the number (Drik: "Mangal Dosha is NOT considered while
-//   Ashtakuta match making").
+// Reference = Drik Panchang. Checked 2026-12-02 against 245 Drik results for made-up birth pairs
+// (engine/test/golden/guna-milan-drik.json): every koota of every pair matches.
+// - Varna, Tara, Graha Maitri follow fixed rules. Graha Maitri is computed from natural friendship and reproduces
+//   the published 7x7 table cell for cell.
+// - Vashya, Gana and Yoni use Drik's own tables (read off Drik, all cells seen). Websites print other versions.
+// - Nadi and Bhakoot: Drik builds three exceptions into the score (see gunaMilan). Bhakoot cancellation by friendly
+//   or shared sign lords is NOT built in by Drik, so it stays a note. Mangal dosha is not part of the 36 (Drik:
+//   "Mangal Dosha is NOT considered while Ashtakuta match making").
 
 import type { Birth } from './personal.ts';
 import { janma } from './personal.ts';
 import { NAKSHATRA_NAMES, RASHI_NAMES } from './names.ts';
 import { RASHI_LORD, relation, computeKundali, type Graha } from './kundali.ts';
 
-export const TABLE_STATUS = {
-  varna: 'certain', vashya: 'unverified', tara: 'certain', yoni: 'unverified',
-  grahaMaitri: 'certain', gana: 'unverified', bhakoot: 'certain', nadi: 'certain',
-} as const;
+/** Every koota checked against Drik Panchang (245 pairs, 2026-12-02). Kept so a future table change can be marked. */
+export const TABLE_STATUS: Record<'varna' | 'vashya' | 'tara' | 'yoni' | 'grahaMaitri' | 'gana' | 'bhakoot' | 'nadi', 'certain' | 'unverified'> = {
+  varna: 'certain', vashya: 'certain', tara: 'certain', yoni: 'certain',
+  grahaMaitri: 'certain', gana: 'certain', bhakoot: 'certain', nadi: 'certain',
+};
 
 // ---- lookups -------------------------------------------------------------------------------------------------
 const VARNA_NAMES = ['Shudra', 'Vaishya', 'Kshatriya', 'Brahmin'] as const; // rank 1..4
@@ -43,14 +43,14 @@ export function vashyaGroup(lon: number): VashyaGroup {
   }
 }
 const VG: VashyaGroup[] = ['Chatushpada', 'Nara', 'Jalachara', 'Vanachara', 'Keeta'];
-/** UNVERIFIED default. Rows = bride, columns = groom, order of VG. Source: onlinejyotish.com Vashya table
- *  (Muhurta Chintamani verse "hitva mrigendram nararashivashyah..."). Other software differs in 4 cells. */
+/** Drik Panchang's Vashya table (all 25 cells seen, 2026-12-02). Rows = bride, columns = groom, order of VG.
+ *  Symmetric; it differs from the onlinejyotish.com table in one cell (Keeta bride with Nara groom: 1, not 0). */
 export const VASHYA_TABLE: number[][] = [
   [2, 1, 1, 0, 1],
   [1, 2, 0.5, 0, 1],
   [1, 0.5, 2, 1, 1],
   [0, 0, 1, 2, 0],
-  [1, 0, 1, 0, 2],
+  [1, 1, 1, 0, 2],
 ];
 
 export const YONI_ANIMALS = ['Horse', 'Elephant', 'Sheep', 'Serpent', 'Dog', 'Cat', 'Rat', 'Cow', 'Buffalo', 'Tiger', 'Deer', 'Monkey', 'Mongoose', 'Lion'] as const;
@@ -61,24 +61,25 @@ export const NAK_YONI: Yoni[] = [
   'Rat', 'Rat', 'Cow', 'Buffalo', 'Tiger', 'Buffalo', 'Tiger', 'Deer', 'Deer',
   'Dog', 'Monkey', 'Mongoose', 'Monkey', 'Lion', 'Horse', 'Lion', 'Cow', 'Elephant',
 ];
-/** UNVERIFIED default (friendly/neutral/unfriendly cells). Symmetric. Same animal 4; the seven sworn-enemy pairs
- *  (Horse-Buffalo, Elephant-Lion, Sheep-Monkey, Serpent-Mongoose, Dog-Deer, Cat-Rat, Cow-Tiger) 0, which every
- *  source agrees on. Order of YONI_ANIMALS. */
+/** Drik Panchang's Yoni table, read from 127 Drik results on 2026-12-02 (all 91 animal pairings, both orders
+ *  for 7 of them, no asymmetry): engine/test/golden/guna-milan-drik.json. Symmetric. Same animal 4; the seven
+ *  sworn-enemy pairs (Horse-Buffalo, Elephant-Lion, Sheep-Monkey, Serpent-Mongoose, Dog-Deer, Cat-Rat, Cow-Tiger) 0.
+ *  Order of YONI_ANIMALS. Drik calls the Deer "Hare". 39 cells differ from the table most websites print. */
 export const YONI_TABLE: number[][] = [
-  [4, 2, 2, 3, 2, 2, 2, 1, 0, 1, 3, 3, 2, 1],
-  [2, 4, 3, 3, 2, 2, 2, 2, 3, 1, 2, 3, 2, 0],
-  [2, 3, 4, 2, 1, 2, 1, 3, 3, 1, 2, 0, 3, 1],
-  [3, 3, 2, 4, 2, 1, 1, 1, 1, 2, 2, 2, 0, 2],
-  [2, 2, 1, 2, 4, 2, 1, 2, 2, 1, 0, 2, 1, 1],
-  [2, 2, 2, 1, 2, 4, 0, 2, 2, 1, 3, 3, 2, 1],
-  [2, 2, 1, 1, 1, 0, 4, 2, 2, 2, 2, 2, 1, 2],
-  [1, 2, 3, 1, 2, 2, 2, 4, 3, 0, 3, 2, 2, 1],
-  [0, 3, 3, 1, 2, 2, 2, 3, 4, 1, 2, 2, 2, 1],
-  [1, 1, 1, 2, 1, 1, 2, 0, 1, 4, 1, 1, 2, 1],
-  [3, 2, 2, 2, 0, 3, 2, 3, 2, 1, 4, 2, 2, 1],
-  [3, 3, 0, 2, 2, 3, 2, 2, 2, 1, 2, 4, 3, 2],
-  [2, 2, 3, 0, 1, 2, 1, 2, 2, 2, 2, 3, 4, 2],
-  [1, 0, 1, 2, 1, 1, 2, 1, 1, 1, 1, 2, 2, 4],
+  [4, 2, 3, 1, 2, 3, 3, 3, 0, 1, 3, 2, 2, 1],
+  [2, 4, 2, 2, 2, 3, 2, 2, 2, 1, 2, 2, 2, 0],
+  [3, 2, 4, 1, 2, 3, 2, 3, 3, 1, 3, 0, 3, 1],
+  [1, 2, 1, 4, 1, 1, 1, 1, 2, 2, 1, 1, 0, 2],
+  [2, 2, 2, 1, 4, 1, 1, 1, 2, 1, 0, 2, 1, 1],
+  [3, 3, 3, 1, 1, 4, 0, 2, 2, 2, 2, 2, 2, 2],
+  [3, 2, 2, 1, 1, 0, 4, 2, 2, 2, 2, 2, 2, 1],
+  [3, 2, 3, 1, 1, 2, 2, 4, 3, 0, 2, 2, 2, 1],
+  [0, 2, 3, 2, 2, 2, 2, 3, 4, 1, 2, 2, 2, 1],
+  [1, 1, 1, 2, 1, 2, 2, 0, 1, 4, 1, 1, 2, 2],
+  [3, 2, 3, 1, 0, 2, 2, 2, 2, 1, 4, 2, 2, 1],
+  [2, 2, 0, 1, 2, 2, 2, 2, 2, 1, 2, 4, 2, 2],
+  [2, 2, 3, 0, 1, 2, 2, 2, 2, 2, 2, 2, 4, 2],
+  [1, 0, 1, 2, 1, 2, 1, 1, 1, 2, 1, 2, 2, 4],
 ];
 
 export type Gana = 'Deva' | 'Manushya' | 'Rakshasa';
@@ -88,11 +89,12 @@ export const NAK_GANA: Gana[] = [
   'Rakshasa', 'Manushya', 'Manushya', 'Deva', 'Rakshasa', 'Rakshasa', 'Manushya', 'Manushya', 'Deva',
 ];
 const GANAS: Gana[] = ['Deva', 'Manushya', 'Rakshasa'];
-/** UNVERIFIED default. Rows = bride, columns = groom. Source: onlinejyotish.com Gana table. */
+/** Drik Panchang's Gana table (all 9 cells seen, 2026-12-02). Rows = bride, columns = groom. This is the table
+ *  most websites print with the roles swapped: a Deva bride with a Manushya groom scores 5, the reverse 6. */
 export const GANA_TABLE: number[][] = [
+  [6, 5, 1],
   [6, 6, 0],
-  [5, 6, 0],
-  [1, 0, 6],
+  [0, 0, 6],
 ];
 
 export type Nadi = 'Adi' | 'Madhya' | 'Antya';
@@ -100,6 +102,8 @@ export type Nadi = 'Adi' | 'Madhya' | 'Antya';
 export const nadiOf = (nak: number): Nadi => (['Adi', 'Madhya', 'Antya', 'Antya', 'Madhya', 'Adi'] as const)[(nak - 1) % 6];
 
 const TARA_BAD = new Set([3, 5, 7]);
+const PADA_SPAN = 360 / 108; // 3°20'
+const arc = (a: number, b: number) => { const d = Math.abs(a - b) % 360; return d > 180 ? 360 - d : d; };
 const rashiOf = (lon: number) => Math.min(12, Math.floor(lon / 30) + 1);
 const nakOf = (lon: number) => Math.min(27, Math.floor(lon / (360 / 27)) + 1);
 const padaOf = (lon: number) => Math.min(4, Math.floor((lon % (360 / 27)) / (360 / 108)) + 1);
@@ -160,12 +164,22 @@ export function gunaMilan(brideMoon: number, groomMoon: number): GunaMilan {
   const nb = NAK_GANA[b.nakshatra - 1], ng = NAK_GANA[g.nakshatra - 1];
   k.push({ id: 'gana', name: 'Gana', max: 6, score: GANA_TABLE[GANAS.indexOf(nb)][GANAS.indexOf(ng)], bride: nb, groom: ng, detail: 'Temperament group of each janma nakshatra.', table: T.gana });
 
+  // Drik's exceptions (each seen in 30+ Drik results, see the golden file):
+  //  - same nadi but same Moon sign (different nakshatra), or same nakshatra (different sign): Nadi 8, not 0;
+  //  - same nakshatra AND same sign with the two Moons less than one pada (3°20') apart: Bhakoot 0 and Nadi 0.
+  //    Drik measures the gap between the Moons, not the pada numbers: 41.62° and 44.99° (Rohini p1/p2) score 7+8,
+  //    41.64° and 44.96° score 0+0.
+  const sameNak = b.nakshatra === g.nakshatra, sameRashi = b.rashi === g.rashi;
+  const ekaPada = sameNak && sameRashi && arc(brideMoon, groomMoon) < PADA_SPAN;
   const h = countFrom(b.rashi, g.rashi, 12), hBack = countFrom(g.rashi, b.rashi, 12);
-  const bhakootBad = [2, 12, 5, 9, 6, 8].includes(h);
-  k.push({ id: 'bhakoot', name: 'Bhakoot', max: 7, score: bhakootBad ? 0 : 7, bride: b.rashiName, groom: g.rashiName, detail: `The Moon signs are ${h}/${hBack} from each other (2/12, 5/9 and 6/8 score 0).`, table: T.bhakoot });
+  const bhakootBad = [2, 12, 5, 9, 6, 8].includes(h) || ekaPada;
+  k.push({ id: 'bhakoot', name: 'Bhakoot', max: 7, score: bhakootBad ? 0 : 7, bride: b.rashiName, groom: g.rashiName,
+    detail: ekaPada ? 'Same nakshatra and sign, Moons less than one pada apart: scored 0, as Drik Panchang does.' : `The Moon signs are ${h}/${hBack} from each other (2/12, 5/9 and 6/8 score 0).`, table: T.bhakoot });
 
   const db = nadiOf(b.nakshatra), dg = nadiOf(g.nakshatra);
-  k.push({ id: 'nadi', name: 'Nadi', max: 8, score: db === dg ? 0 : 8, bride: db, groom: dg, detail: 'Same nadi scores 0, different nadi 8.', table: T.nadi });
+  const nadiCancelled = db === dg && !ekaPada && (sameNak || sameRashi);
+  k.push({ id: 'nadi', name: 'Nadi', max: 8, score: db !== dg || nadiCancelled ? 8 : 0, bride: db, groom: dg,
+    detail: nadiCancelled ? 'Same nadi, but the nakshatra or the Moon sign is shared, so it is not counted as a dosha (Drik Panchang gives the full 8).' : 'Same nadi scores 0, different nadi 8.', table: T.nadi });
 
   const total = k.reduce((s, x) => s + x.score, 0);
   const band: Band = !bhakootBad
@@ -174,12 +188,13 @@ export function gunaMilan(brideMoon: number, groomMoon: number): GunaMilan {
 
   const notes: string[] = [];
   if (db === dg) {
-    if (b.nakshatra === g.nakshatra && b.rashi !== g.rashi) notes.push('Nadi dosha: many traditions cancel it because the nakshatra is the same but the Moon signs differ.');
-    else if (b.rashi === g.rashi && b.nakshatra !== g.nakshatra) notes.push('Nadi dosha: many traditions cancel it because the Moon sign is the same but the nakshatras differ.');
-    else if (b.nakshatra === g.nakshatra && b.pada !== g.pada) notes.push('Nadi dosha: some traditions cancel it because the nakshatra is the same but the padas differ.');
+    if (ekaPada) notes.push('Same nakshatra and Moon sign, with the Moons less than one pada (3°20\') apart: Drik Panchang scores both Bhakoot and Nadi 0 here. Families usually ask a pandit about this one.');
+    else if (sameNak && !sameRashi) notes.push('Nadi: the nakshatra is the same but the Moon signs differ, so the nadi match is not counted as a dosha (full 8 points, as Drik Panchang scores it).');
+    else if (sameRashi && !sameNak) notes.push('Nadi: the Moon sign is the same but the nakshatras differ, so the nadi match is not counted as a dosha (full 8 points, as Drik Panchang scores it).');
+    else if (sameNak) notes.push('Nadi: same nakshatra and sign but the Moons are a pada or more apart, so the nadi match is not counted as a dosha (full 8 points, as Drik Panchang scores it).');
     else notes.push('Nadi dosha: same nadi and none of the usual cancellations apply. Families usually ask a pandit about this one.');
   }
-  if (bhakootBad) {
+  if (bhakootBad && !ekaPada) {
     const rel = lb === lg ? 'the same planet' : relation(lb, lg) === 'friend' && relation(lg, lb) === 'friend' ? 'mutual friends' : null;
     notes.push(rel
       ? `Bhakoot dosha: cancelled in most traditions because both Moon signs are ruled by ${rel} (${lb}${lb === lg ? '' : ` and ${lg}`}).`

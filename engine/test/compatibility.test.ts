@@ -35,8 +35,15 @@ describe('Guna Milan tables', () => {
     expect(vashyaGroup(290)).toBe('Jalachara');    // Makara 20°
     expect(vashyaGroup(350)).toBe('Jalachara');    // Meena
   });
-  it('marks which tables are still unverified against Drik Panchang', () => {
-    expect(Object.entries(TABLE_STATUS).filter(([, v]) => v === 'unverified').map(([k]) => k).sort()).toEqual(['gana', 'vashya', 'yoni']);
+  it('every table is checked against Drik Panchang', () => {
+    expect(Object.entries(TABLE_STATUS).filter(([, v]) => v === 'unverified')).toEqual([]);
+  });
+  it('Gana and Vashya read direction the way Drik does', () => {
+    expect(score(at(1), at(6), 'gana')).toBe(5);   // bride Ashwini (Deva), groom Ardra (Manushya)
+    expect(score(at(6), at(1), 'gana')).toBe(6);   // bride Manushya, groom Deva
+    expect(score(at(1), at(3), 'gana')).toBe(1);   // bride Deva, groom Krittika (Rakshasa)
+    expect(score(220, 70, 'vashya')).toBe(1);      // bride Vrishchika (Keeta), groom Mithuna (Nara)
+    expect(score(70, 220, 'vashya')).toBe(1);
   });
 });
 
@@ -68,7 +75,7 @@ describe('Guna Milan kootas with fixed rules', () => {
   });
   it('Bhakoot: 2/12, 5/9 and 6/8 score 0, others 7', () => {
     const r = (n: number) => (n - 1) * 30 + 5;
-    expect(score(r(1), r(1), 'bhakoot')).toBe(7);
+    expect(score(r(1), r(1) + 15, 'bhakoot')).toBe(7); // same sign, Moons far apart
     expect(score(r(1), r(2), 'bhakoot')).toBe(0);
     expect(score(r(1), r(5), 'bhakoot')).toBe(0);
     expect(score(r(1), r(6), 'bhakoot')).toBe(0);
@@ -97,10 +104,18 @@ describe('Guna Milan totals', () => {
       expect(m.kootas.reduce((s, k) => s + k.score, 0)).toBe(m.total);
     }
   });
-  it('same nakshatra and pada: Varna, Vashya, Tara, Yoni, Maitri, Gana, Bhakoot full, Nadi 0 → 28', () => {
+  it('same nakshatra and sign, Moons under one pada apart: Bhakoot and Nadi 0 → 21 (Drik)', () => {
     const m = gunaMilan(at(4), at(4));
-    expect(m.total).toBe(28);
-    expect(m.band).toBe('very-good');
+    expect(m.total).toBe(21);
+    expect(m.band).toBe('middling');
+    // Drik measures the gap, not the pada numbers: 3.32° apart is still "the same pada", 3.37° is not
+    expect(gunaMilan(44.96, 41.64).total).toBe(21);
+    expect(gunaMilan(44.99, 41.62).total).toBe(36);
+  });
+  it('same nadi is not a dosha when the nakshatra or the Moon sign is shared (Drik scores 8)', () => {
+    expect(score(80.99, 79.49, 'nadi')).toBe(8);   // Ardra / Punarvasu, both Mithuna
+    expect(score(30.99, 29.29, 'nadi')).toBe(8);   // Krittika in Mesha / Vrishabha
+    expect(score(at(1), at(6), 'nadi')).toBe(0);   // Ashwini / Ardra: different sign and nakshatra
   });
   it('bands follow Drik Panchang, stricter when Bhakoot is 0', () => {
     for (let a = 0; a < 108; a += 7) for (let b = 0; b < 108; b += 5) {
