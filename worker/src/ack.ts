@@ -15,6 +15,13 @@ export const ACK_APPS: Record<string, { skus: string[]; origin: string; kind: 'p
   'com.sakredstudio.paali': { skus: ['paali_pro'], origin: 'https://paali.sakredstudio.ca', kind: 'product' },
   'com.sakredstudio.hearthcamp': { skus: ['hearthcamp_pro'], origin: 'https://hearthcamp.sakredstudio.ca', kind: 'product' },
   'com.sakredstudio.neonkeys': { skus: ['neonkeys_pro'], origin: 'https://neonkeys.sakredstudio.ca', kind: 'product' },
+  // Not on Play yet (2026-12-01): listed so purchases are confirmed from the first upload; each still needs Play access.
+  'com.sakredstudio.mototurnos': { skus: ['mototurnos_pro'], origin: 'https://mototurnos.sakredstudio.ca', kind: 'product' },
+  'com.sakredstudio.narik': { skus: ['narik_pro'], origin: 'https://narik.sakredstudio.ca', kind: 'product' },
+  'com.sakredstudio.obraclara': { skus: ['obraclara_pro'], origin: 'https://obraclara.sakredstudio.ca', kind: 'product' },
+  'com.sakredstudio.karigarbook': { skus: ['karigarbook_pro'], origin: 'https://karigarbook.sakredstudio.ca', kind: 'product' },
+  'com.sakredstudio.tandabox': { skus: ['tandabox_pro'], origin: 'https://tandabox.sakredstudio.ca', kind: 'product' },
+  'com.sakredstudio.paluwagan': { skus: ['paluwagan_pro'], origin: 'https://paluwagan.sakredstudio.ca', kind: 'product' },
   'com.sakredstudio.followupbuddy': { skus: ['fub_pro_monthly', 'fub_pro_yearly'], origin: 'https://followup.sakredstudio.ca', kind: 'sub' },
   'com.sakredfire.sidestack': { skus: ['artha_pro_monthly', 'artha_pro_yearly'], origin: 'https://app.sakredfire.ca', kind: 'sub' },
 };
