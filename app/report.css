@@ -35,6 +35,8 @@
 .rp-slide .rp-h2 { font-weight: 600; font-size: 1.4em; line-height: 1.15; color: var(--maroon); }
 .rp-muted { color: var(--muted); }
 .rp-small { font-size: 0.82em; }
+/* Devanagari and Gujarati small print: a step larger and looser, the scripts read smaller than Latin at one size. */
+.report:not([lang="en"]) .rp-small, .report:not([lang="en"]) .rp-table .rp-src { font-size: 0.9em; line-height: 1.5; }
 
 /* ---------- building blocks ---------- */
 .rp-cols { display: flex; flex-direction: column; gap: 1.2em; }

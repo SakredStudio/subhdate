@@ -111,7 +111,9 @@ const countFrom = (from: number, to: number, n: number) => ((to - from + n) % n)
 
 // ---- result types --------------------------------------------------------------------------------------------
 export type KootaId = 'varna' | 'vashya' | 'tara' | 'yoni' | 'grahaMaitri' | 'gana' | 'bhakoot' | 'nadi';
-export interface KootaScore { id: KootaId; name: string; max: number; score: number; bride: string; groom: string; detail: string; table: 'certain' | 'unverified'; }
+/** detail is the English sentence; code + params let the app say it in another language (i18n/milan.json). */
+export interface KootaScore { id: KootaId; name: string; max: number; score: number; bride: string; groom: string; detail: string; code?: string; params?: Record<string, string | number>; table: 'certain' | 'unverified'; }
+export interface MilanNote { code: string; params?: Record<string, string | number>; }
 export interface MoonSide { moonLongitude: number; nakshatra: number; nakshatraName: string; pada: number; rashi: number; rashiName: string; }
 export type Band = 'excellent' | 'very-good' | 'middling' | 'low';
 export interface GunaMilan {
@@ -121,6 +123,8 @@ export interface GunaMilan {
   bride: MoonSide; groom: MoonSide;
   /** dosha notes and cancellations; never folded into `total` */
   notes: string[];
+  /** the same notes as codes, one for one (i18n/milan.json) */
+  noteItems: MilanNote[];
 }
 export interface Compatibility extends GunaMilan {
   /** unknown birth time and the Moon changed nakshatra or rashi that day, for either person */
@@ -181,12 +185,26 @@ export function gunaMilan(brideMoon: number, groomMoon: number): GunaMilan {
   k.push({ id: 'nadi', name: 'Nadi', max: 8, score: db !== dg || nadiCancelled ? 8 : 0, bride: db, groom: dg,
     detail: nadiCancelled ? 'Same nadi, but the nakshatra or the Moon sign is shared, so it is not counted as a dosha (Drik Panchang gives the full 8).' : 'Same nadi scores 0, different nadi 8.', table: T.nadi });
 
+  // Codes for each detail sentence, so the app can say it in the user's language (i18n/milan.json).
+  for (const x of k) x.code = x.id;
+  k[2].params = { t1, t2 };
+  if (ekaPada) k[6].code = 'bhakootEkaPada'; else k[6].params = { h, hBack };
+  if (nadiCancelled) k[7].code = 'nadiCancelled';
+
   const total = k.reduce((s, x) => s + x.score, 0);
   const band: Band = !bhakootBad
     ? (total >= 31 ? 'excellent' : total >= 21 ? 'very-good' : total >= 17 ? 'middling' : 'low')
     : (total >= 26 ? 'very-good' : total >= 21 ? 'middling' : 'low');
 
   const notes: string[] = [];
+  const noteItems: MilanNote[] = [];
+  const add = (code: string, params?: MilanNote['params']) => noteItems.push(params ? { code, params } : { code });
+  if (db === dg) add(ekaPada ? 'ekaPada' : sameNak && !sameRashi ? 'nadiSameNak' : sameRashi && !sameNak ? 'nadiSameRashi' : sameNak ? 'nadiPadaApart' : 'nadiDosha');
+  if (bhakootBad && !ekaPada) {
+    const same = lb === lg, friends = relation(lb, lg) === 'friend' && relation(lg, lb) === 'friend';
+    add(same ? 'bhakootCancelledSame' : friends ? 'bhakootCancelledFriends' : 'bhakootDosha', { h, hBack, lb, lg });
+  }
+  if (bhakootBad) add('bhakootStrict');
   if (db === dg) {
     if (ekaPada) notes.push('Same nakshatra and Moon sign, with the Moons less than one pada (3°20\') apart: Drik Panchang scores both Bhakoot and Nadi 0 here. Families usually ask a pandit about this one.');
     else if (sameNak && !sameRashi) notes.push('Nadi: the nakshatra is the same but the Moon signs differ, so the nadi match is not counted as a dosha (full 8 points, as Drik Panchang scores it).');
@@ -201,7 +219,7 @@ export function gunaMilan(brideMoon: number, groomMoon: number): GunaMilan {
       : `Bhakoot dosha (${h}/${hBack}): the sign lords ${lb} and ${lg} are not friends, so the usual cancellation does not apply.`);
   }
   if (bhakootBad) notes.push('With Bhakoot at 0, Drik Panchang reads the total more strictly: 26–29 very good, 21–25 middling, 20 or less low.');
-  return { total, max: 36, kootas: k, band, bride: b, groom: g, notes };
+  return { total, max: 36, kootas: k, band, bride: b, groom: g, notes, noteItems };
 }
 
 /** Full compatibility from two births: Guna Milan from the janma Moons, plus Mangal dosha of each (kept separate). */
@@ -215,8 +233,10 @@ export function computeCompatibility(bride: Birth, groom: Birth): Compatibility 
     groom: groom.time ? val(mg) : null,
     note: 'Mangal dosha is not part of the 36 points. Traditions look for it in both charts or neither; it is shown here only when the birth time is known, after the usual cancellations.',
   };
-  const notes = [...gm.notes];
-  if (mangal.bride !== null && mangal.groom !== null && mangal.bride !== mangal.groom)
+  const notes = [...gm.notes], noteItems = [...gm.noteItems];
+  if (mangal.bride !== null && mangal.groom !== null && mangal.bride !== mangal.groom) {
     notes.push('Mangal dosha shows in one chart only (after cancellations). Many families ask a pandit about this.');
-  return { ...gm, notes, ambiguous: jb.ambiguous || jg.ambiguous, mangal };
+    noteItems.push({ code: 'mangalOneSide' });
+  }
+  return { ...gm, notes, noteItems, ambiguous: jb.ambiguous || jg.ambiguous, mangal };
 }

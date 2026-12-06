@@ -11,6 +11,7 @@ import { ayanamsaAt } from '../engine/astro.ts';
 import { buildReport } from '../engine/report.ts';
 import { naam } from '../engine/namakarana.ts';
 import { computeCompatibility } from '../engine/compatibility.ts';
+import { localizeMilan } from '../engine/milan-i18n.ts';
 
 const iso = (d: Date | null | undefined) => d ? d.toISOString() : null;
 const win = (w: { start: Date; end: Date } | null | undefined) => w ? { start: w.start.toISOString(), end: w.end.toISOString() } : null;
@@ -79,7 +80,7 @@ const ops: Record<string, (a: any) => any> = {
   },
   // Guna Milan (free): raw 36-point Ashtakoota from both janma Moons, Mangal of each kept apart.
   milan: ({ bride, groom, lang }) => {
-    const r = computeCompatibility(bride, groom);
+    const r = localizeMilan(computeCompatibility(bride, groom), lang ?? 'en');
     const side = (s: typeof r.bride) => ({ ...s, nakshatraLabel: term('nakshatra', s.nakshatraName, lang), rashiLabel: term('rashi', s.rashiName, lang) });
     return { ...r, bride: side(r.bride), groom: side(r.groom) };
   },
