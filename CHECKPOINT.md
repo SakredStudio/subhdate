@@ -109,3 +109,9 @@ From the conversion audit of 2026-11-29. App only; `worker/` untouched.
 - **Today** follows the calendar (foreground return + each minute); **copy** near purchases reworded truthfully (EN/HI/GU/Hinglish); Play lock cards carry the refund line; "Manage subscription" hidden on the website without a Play purchase; Android WebView counts as the Play app; `Asia/Calcutta` reads as `Asia/Kolkata`.
 - Tests 176 → 219, typecheck clean, build ok. Checked in a desktop browser on localhost with a mocked Worker and a mocked Digital Goods service; **not** checked on a phone, in the Play app, or with a real payment.
 - Known and left alone (Worker): a Play Family plan claimed on one phone answers 409 on another phone; "Delete my data" deletes a website Family plan row, so its restore code stops working. The new copy says what is true today.
+
+## Guna Milan free screen (2026-12-06, LIVE, commit `94b58c4`)
+- `#/milan` (`app/screens/milan.ts`, worker op `milan` → `computeCompatibility`): bride + groom births (time-unknown toggle, own city each) → raw 36-point Ashtakoota with Drik's band, 8 kootas (tap for how each is scored), Nadi/Bhakoot notes, Mangal per person (only with a birth time), "Share the score" text. Births stay in localStorage `shubhdate.milan`. Card first on the Muhurta screen; "Guna Milan" chip in the desktop rail. sw v25.
+- Strings `milan.*` (29) in EN/HI/GU/Hinglish; HI/GU are Claude drafts (native review pending). Engine koota details and dosha notes are English in every language.
+- 265/265 tests (new `engine/test/milan-screen.test.ts`), typecheck clean, build ok, checked at 375 px locally; live bundle confirmed. Not checked on a phone or in the Play app.
+- Next: paid Compatibility PDF (Graha or ShubhDate report deck), SEO path page for "kundli matching", localized koota/notes text.
