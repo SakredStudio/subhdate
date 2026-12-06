@@ -25,6 +25,7 @@ const COPY = {
     '05-festivals': ['Festivals by rule, not by list', 'Diwali, Karwa Chauth, Ekadashi: computed for your sunrise, with the puja window.'],
     '06-report-preview': ['A report your pandit can check', 'Five days, full panchanga, sankalpa in Devanagari, every rule with its source. Print to PDF.'],
     '07-today-night': ['Paper by day, night by night', 'A calm paper theme and a night theme. No ads, ever.'],
+    '09-guna-milan': ['Kundli matching, out of 36', 'Guna Milan for two births: all 8 kootas, Nadi, Bhakoot and Mangal dosha, scored the way Drik Panchang scores it.'],
     '08-settings': ['No account. No tracking.', 'Everything is computed on your device. Birth details never leave your phone.'],
   },
   hi: {
@@ -33,6 +34,7 @@ const COPY = {
     '03-muhurta-results': ['मुहूर्त खोजें', 'विवाह, गृहप्रवेश और दस अन्य कार्य। शास्त्रीय नियमों से चुने दिन, आपके फ़ोन पर ही गणना।'],
     '04-result-detail': ['सिर्फ़ तारीख़ नहीं, कारण भी', 'हर मुहूर्त बताता है कौन-से नियम लागू हैं और कौन-से नहीं, स्रोत के नाम के साथ।'],
     '05-festivals': ['त्योहार नियम से, सूची से नहीं', 'दीपावली, करवा चौथ, एकादशी: आपके सूर्योदय के अनुसार, पूजा के समय सहित।'],
+    '09-guna-milan': ['कुंडली मिलान, 36 में से', 'दो जन्मों का गुण मिलान: आठों कूट, नाड़ी, भकूट और मंगल दोष, दृक पंचांग की तरह गिना गया।'],
     '06-report-preview': ['ऐसी रिपोर्ट जो पंडित जी जाँच सकें', 'पाँच दिन, पूरा पंचांग, देवनागरी में संकल्प, हर नियम अपने स्रोत के साथ। PDF में छापें।'],
   },
   gu: {
@@ -41,6 +43,7 @@ const COPY = {
     '03-muhurta-results': ['મુહૂર્ત શોધો', 'લગ્ન, ગૃહપ્રવેશ અને બીજાં દસ કાર્યો. શાસ્ત્રીય નિયમોથી પસંદ કરેલા દિવસો, તમારા ફોન પર જ ગણતરી.'],
     '04-result-detail': ['માત્ર તારીખ નહીં, કારણ પણ', 'દરેક મુહૂર્ત કહે છે કયા નિયમો લાગુ છે અને કયા નહીં, સ્રોતના નામ સાથે.'],
     '05-festivals': ['તહેવારો નિયમથી, યાદીથી નહીં', 'દિવાળી, કરવા ચોથ, અગિયારસ: તમારા સૂર્યોદય મુજબ, પૂજાના સમય સાથે.'],
+    '09-guna-milan': ['કુંડળી મિલાન, 36 માંથી', 'બે જન્મનો ગુણ મેળાપ: આઠેય કૂટ, નાડી, ભકૂટ અને મંગળ દોષ, દૃક પંચાંગની જેમ ગણેલ.'],
     '06-report-preview': ['એવી રિપોર્ટ જે ગોર મહારાજ ચકાસી શકે', 'પાંચ દિવસ, પૂરું પંચાંગ, દેવનાગરીમાં સંકલ્પ, દરેક નિયમ પોતાના સ્રોત સાથે. PDF માં છાપો.'],
   },
 };
@@ -94,15 +97,18 @@ async function render(page, html, w, h, out) {
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ deviceScaleFactor: 3 });
 const page = await ctx.newPage();
+// `node tools/dev/store-frames.mjs 09` frames only the shots whose id starts with 09 and leaves the feature graphic alone.
+const ONLY = process.argv.slice(2);
 for (const lang of ['en', 'hi', 'gu']) {
   mkdirSync(resolve(ROOT, 'store/screenshots', lang), { recursive: true });
   for (const [id, [headline, sub]] of Object.entries(COPY[lang])) {
+    if (ONLY.length && !ONLY.some(o => id.startsWith(o))) continue;
     const img = dataUri(resolve(RAW, `${id}.png`));
     await render(page, frameHtml(lang, headline, sub, img, id === '07-today-night'), 360, 640, resolve(ROOT, 'store/screenshots', lang, `${id}.png`));
   }
 }
 const fctx = await browser.newContext({ deviceScaleFactor: 1 }); const fpage = await fctx.newPage();
-await render(fpage, featureHtml(dataUri(resolve(ROOT, 'public/hero.png'))), 1024, 500, resolve(ROOT, 'store/feature-graphic.png'));
+if (!ONLY.length) await render(fpage, featureHtml(dataUri(resolve(ROOT, 'public/hero.png'))), 1024, 500, resolve(ROOT, 'store/feature-graphic.png'));
 await browser.close();
 const meta = await sharp(resolve(ROOT, 'store/feature-graphic.png')).metadata();
 writeFileSync(resolve(ROOT, 'store/screenshots/.sizes.txt'), `feature-graphic ${meta.width}x${meta.height}\n`);

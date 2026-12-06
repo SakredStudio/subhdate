@@ -6,7 +6,7 @@ ShubhDate: Panchang & Muhurat
 
 ## Short description (≤ 80 characters)
 
-Panchang, muhurta and festivals for your city, in your language. No ads.
+Panchang, muhurat and kundli matching (Guna Milan) for your city. No ads.
 
 ## Full description (≤ 4000 characters)
 
@@ -20,11 +20,17 @@ Everything is computed from the Moon and the Sun for your own city and your own 
 FIND A MUHURTA
 Choose an event, a date range and a city, and ShubhDate ranks the days and the windows within each day: wedding (vivaha), house entry (griha pravesh), engagement, vehicle purchase, business opening, naming, first feeding, mundan, travel, new job, exam or interview, bhoomi puja. Every window lists which classical rules hold in its favour and which count against it. Add your birth details to include Tara bala and Chandra bala; they stay on your phone.
 
+KUNDLI MATCHING (GUNA MILAN)
+Enter the bride's and groom's births. ShubhDate scores all 8 kootas out of 36, the raw score as Drik Panchang shows it (checked on 245 pairs), with Nadi and Bhakoot dosha and their cancellations, and Mangal dosha for each person. Both births stay on your phone.
+
 FESTIVALS BY RULE, NOT BY LIST
 Diwali, Dhanteras, Karwa Chauth, Govardhan, Bhai Dooj, Devutthani Ekadashi, Makar Sankranti, Vasant Panchami, Maha Shivaratri, Holi and every Ekadashi are computed for your city from the panchang rules, with the puja window and the moonrise where the tradition defines one.
 
 THE MUHURTA REPORT (optional purchase)
 A printable report for one event: the five best days, the full panchanga of each day, the sankalpa for each day, and a page for your pandit that lists every rule that applied with its source, in Devanagari and your script. Print it to PDF from your phone. The free app shows the cover, the best window and its sankalpa; the full report is a one-time purchase, or unlimited with the yearly Family plan.
+
+THE COMPATIBILITY REPORT (optional purchase)
+A printable report for both families and the pandit: both births with exact Moon positions, every koota explained, the doshas and Mangal dosha. A one-time purchase, or included in the Family plan.
 
 HONEST BY DESIGN
 • Positions from a validated ephemeris; 7,160 checks against Swiss Ephemeris, 100% within tolerance (Moon within 6 arc-seconds).

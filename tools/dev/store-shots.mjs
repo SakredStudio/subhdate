@@ -10,7 +10,7 @@ try { ({ chromium } = await import('playwright')); } catch { ({ chromium } = awa
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const OUT = resolve(ROOT, 'store/screenshots/raw'); mkdirSync(OUT, { recursive: true });
-const BASE = process.env.SHOT_BASE || 'http://localhost:4173/subhdate/';
+const BASE = process.env.SHOT_BASE || 'http://localhost:4173/';
 const CITY = {
   ahmedabad: { name: 'Ahmedabad', region: 'Gujarat', lat: 23.0225, lon: 72.5714, tz: 'Asia/Kolkata' },
   toronto: { name: 'Toronto', region: 'Ontario, Canada', lat: 43.6532, lon: -79.3832, tz: 'America/Toronto' },
@@ -27,6 +27,9 @@ export const SHOTS = [
   { id: '05-festivals', settings: settings({ lang: 'en', region: 'diaspora', city: CITY.toronto }), clock: '2026-10-20T10:00:00-04:00', route: '#/festivals', wait: '.card h2', act: 'scroll-diwali' },
   { id: '06-report-preview', settings: settings({ lang: 'en', city: CITY.delhi }), clock: '2026-10-20T10:00:00+05:30', route: '#/muhurta', wait: '#find', act: 'find+report' },
   { id: '07-today-night', settings: settings({ lang: 'hi', region: 'west', monthSystem: 'amanta', city: CITY.mumbai, theme: 'night' }), clock: '2026-11-08T20:30:00+05:30', route: '#/today', wait: '.card .row' },
+  // Guna Milan: a made-up pair (Toronto) that scores 28/36, "Very good match", with no dosha notes.
+  { id: '09-guna-milan', settings: settings({ lang: 'en', region: 'diaspora', city: CITY.toronto }), clock: '2026-12-06T10:00:00-05:00', route: '#/milan', wait: '.milan-hero', act: 'scroll-milan',
+    store: { 'shubhdate.milan': { bride: { date: '1994-11-30', time: '07:15', unk: false, city: CITY.toronto }, groom: { date: '1993-06-21', time: '18:40', unk: false, city: CITY.toronto } } } },
   { id: '08-settings', settings: settings({ lang: 'en', city: CITY.delhi }), clock: '2026-10-20T10:00:00+05:30', route: '#/settings', wait: '.lang-grid' },
 ];
 
@@ -35,7 +38,7 @@ const browser = await chromium.launch();
 for (const s of SHOTS) {
   if (only.length && !only.some(o => s.id.startsWith(o))) continue;
   const ctx = await browser.newContext({ viewport: { width: 360, height: 640 }, deviceScaleFactor: 3, locale: 'en-IN', timezoneId: s.settings.city.tz });
-  await ctx.addInitScript((st) => { localStorage.setItem('shubhdate.settings', JSON.stringify(st)); }, s.settings);
+  await ctx.addInitScript(([st, extra]) => { localStorage.setItem('shubhdate.settings', JSON.stringify(st)); for (const [k, v] of Object.entries(extra)) localStorage.setItem(k, JSON.stringify(v)); }, [s.settings, s.store ?? {}]);
   const page = await ctx.newPage();
   await page.clock.setFixedTime(new Date(s.clock));
   const errs = []; page.on('pageerror', e => errs.push(e.message));
@@ -48,6 +51,9 @@ for (const s of SHOTS) {
     if (s.act === 'find') { await page.evaluate(() => document.querySelector('#results')?.scrollIntoView()); }
   }
   if (s.act === 'scroll-diwali') { await page.evaluate(() => { const h = [...document.querySelectorAll('.card h2')].find(x => /Diwali/.test(x.textContent)); h?.closest('.card')?.scrollIntoView({ block: 'start' }); window.scrollBy(0, -72); }); }
+  // The browser shows "Install app" in the top bar; the installed Play app never does.
+  await page.evaluate(() => { const b = document.getElementById('top-install'); if (b) b.style.display = 'none'; });
+  if (s.act === 'scroll-milan') { await page.evaluate(() => { const h = document.querySelector('.milan-hero'); window.scrollTo(0, (h?.getBoundingClientRect().top ?? 0) + window.scrollY - 64); }); }
   await page.evaluate(() => document.fonts.ready); await page.waitForTimeout(900);
   await page.screenshot({ path: resolve(OUT, `${s.id}.png`) });
   console.log(s.id, errs.length ? 'ERRORS ' + errs.join(' | ') : 'ok');
