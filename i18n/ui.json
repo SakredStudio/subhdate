@@ -524,7 +524,7 @@
     "milan.rp.births": "The two births",
     "milan.rp.koota": "Koota",
     "milan.rp.points": "Points",
-    "milan.rp.scale": "Out of 36. Drik Panchang reads 18 or more as acceptable and higher totals as better; with Bhakoot at 0 it reads the total more strictly. The score is one input, not a verdict.",
+    "milan.rp.scale": "Out of 36, read the way Drik Panchang reads it: 31 or more excellent, 21–30 very good, 17–20 middling, 16 or less low. With Bhakoot at 0 it is read more strictly: 26–29 very good, 21–25 middling, 20 or less low. Many families also use 18 as their minimum. The score is one input, not a verdict.",
     "milan.rp.explained": "Each koota explained",
     "milan.rp.method": "Method and limits",
     "milan.rp.moon": "Each janma Moon is computed on this device from the birth date, time and city (Lahiri ayanamsa) and verified against Swiss Ephemeris. Without a birth time the Moon at the middle of the day is used.",
@@ -537,7 +537,8 @@
     "milan.k.grahaMaitri": "Mental wavelength and friendship: how the two Moon-sign lords regard each other.",
     "milan.k.gana": "Temperament: Deva, Manushya or Rakshasa nature of each nakshatra.",
     "milan.k.bhakoot": "Family welfare and prosperity: how far apart the two Moon signs sit.",
-    "milan.k.nadi": "Health and children: the nadi (Adi, Madhya, Antya) of each nakshatra. The heaviest koota."
+    "milan.k.nadi": "Health and children: the nadi (Adi, Madhya, Antya) of each nakshatra. The heaviest koota.",
+    "milan.howItWorks": "How kundli matching works"
   },
   "hi": {
     "rate.title": "Google Play पर ShubhDate को रेटिंग दें",
@@ -1011,7 +1012,7 @@
     "milan.rp.births": "दोनों जन्म",
     "milan.rp.koota": "कूट",
     "milan.rp.points": "गुण",
-    "milan.rp.scale": "36 में से। दृक पंचांग 18 या अधिक को स्वीकार्य मानता है और अधिक गुणों को बेहतर; भकूट 0 होने पर कुल को अधिक सख्ती से पढ़ता है। गुण एक आधार है, अंतिम निर्णय नहीं।",
+    "milan.rp.scale": "36 में से, दृक पंचांग की तरह: 31 या अधिक उत्तम, 21–30 बहुत अच्छा, 17–20 मध्यम, 16 या कम कम। भकूट 0 होने पर अधिक सख्ती से: 26–29 बहुत अच्छा, 21–25 मध्यम, 20 या कम कम। कई परिवार 18 को न्यूनतम मानते हैं। गुण एक आधार है, अंतिम निर्णय नहीं।",
     "milan.rp.explained": "हर कूट का अर्थ",
     "milan.rp.method": "विधि और सीमाएँ",
     "milan.rp.moon": "हर जन्म चंद्रमा इसी फ़ोन पर जन्म तिथि, समय और शहर से गिना जाता है (लाहिड़ी अयनांश) और स्विस एफ़ेमेरिस से जाँचा गया है। जन्म समय न हो तो दिन के मध्य का चंद्रमा लिया जाता है।",
@@ -1024,7 +1025,8 @@
     "milan.k.grahaMaitri": "मानसिक मेल और मित्रता: दोनों चंद्र राशियों के स्वामी एक-दूसरे को कैसे देखते हैं।",
     "milan.k.gana": "स्वभाव: हर नक्षत्र का देव, मनुष्य या राक्षस गण।",
     "milan.k.bhakoot": "परिवार का सुख और समृद्धि: दोनों चंद्र राशियों के बीच की दूरी।",
-    "milan.k.nadi": "स्वास्थ्य और संतान: हर नक्षत्र की नाड़ी (आदि, मध्य, अंत्य)। सबसे भारी कूट।"
+    "milan.k.nadi": "स्वास्थ्य और संतान: हर नक्षत्र की नाड़ी (आदि, मध्य, अंत्य)। सबसे भारी कूट।",
+    "milan.howItWorks": "कुंडली मिलान कैसे होता है"
   },
   "gu": {
     "rate.title": "Google Play પર ShubhDate ને રેટિંગ આપો",
@@ -1498,7 +1500,7 @@
     "milan.rp.births": "બંને જન્મ",
     "milan.rp.koota": "કૂટ",
     "milan.rp.points": "ગુણ",
-    "milan.rp.scale": "36 માંથી. દૃક પંચાંગ 18 કે વધુને સ્વીકાર્ય ગણે છે અને વધુ ગુણને વધુ સારા; ભકૂટ 0 હોય ત્યારે કુલને વધુ કડકાઈથી વાંચે છે. ગુણ એક આધાર છે, અંતિમ નિર્ણય નહીં.",
+    "milan.rp.scale": "36 માંથી, દૃક પંચાંગની જેમ: 31 કે વધુ ઉત્તમ, 21–30 ખૂબ સારું, 17–20 મધ્યમ, 16 કે ઓછું ઓછું. ભકૂટ 0 હોય ત્યારે વધુ કડકાઈથી: 26–29 ખૂબ સારું, 21–25 મધ્યમ, 20 કે ઓછું ઓછું. ઘણા પરિવારો 18ને લઘુતમ ગણે છે. ગુણ એક આધાર છે, અંતિમ નિર્ણય નહીં.",
     "milan.rp.explained": "દરેક કૂટનો અર્થ",
     "milan.rp.method": "રીત અને મર્યાદાઓ",
     "milan.rp.moon": "દરેક જન્મ ચંદ્ર આ જ ફોન પર જન્મ તારીખ, સમય અને શહેર પરથી ગણાય છે (લાહિડી અયનાંશ) અને સ્વિસ એફેમેરિસ સાથે ચકાસાયેલ છે. જન્મ સમય ન હોય તો દિવસના મધ્યનો ચંદ્ર લેવાય છે.",
@@ -1511,7 +1513,8 @@
     "milan.k.grahaMaitri": "માનસિક મેળ અને મિત્રતા: બંને ચંદ્ર રાશિના સ્વામી એકબીજાને કેવી રીતે જુએ છે.",
     "milan.k.gana": "સ્વભાવ: દરેક નક્ષત્રનો દેવ, મનુષ્ય કે રાક્ષસ ગણ.",
     "milan.k.bhakoot": "પરિવારનું સુખ અને સમૃદ્ધિ: બંને ચંદ્ર રાશિ વચ્ચેનું અંતર.",
-    "milan.k.nadi": "આરોગ્ય અને સંતાન: દરેક નક્ષત્રની નાડી (આદિ, મધ્ય, અંત્ય). સૌથી ભારે કૂટ."
+    "milan.k.nadi": "આરોગ્ય અને સંતાન: દરેક નક્ષત્રની નાડી (આદિ, મધ્ય, અંત્ય). સૌથી ભારે કૂટ.",
+    "milan.howItWorks": "કુંડળી મિલાન કેવી રીતે થાય છે"
   },
   "hinglish": {
     "rate.title": "Google Play par ShubhDate ko rate karein",
@@ -1807,7 +1810,7 @@
     "milan.rp.births": "Dono janam",
     "milan.rp.koota": "Koota",
     "milan.rp.points": "Gun",
-    "milan.rp.scale": "36 mein se. Drik Panchang 18 ya zyada ko theek maanta hai aur zyada gun ko behtar; Bhakoot 0 ho to total ko zyada sakhti se padhta hai. Gun ek aadhaar hai, faisla nahi.",
+    "milan.rp.scale": "36 mein se, Drik Panchang ki tarah: 31 ya zyada excellent, 21–30 bahut achha, 17–20 middling, 16 ya kam low. Bhakoot 0 ho to zyada sakhti se: 26–29 bahut achha, 21–25 middling, 20 ya kam low. Kai families 18 ko minimum maanti hain. Gun ek aadhaar hai, faisla nahi.",
     "milan.rp.explained": "Har koota ka matlab",
     "milan.rp.method": "Method aur seemayein",
     "milan.rp.moon": "Har janma Moon isi phone par birth date, time aur shehar se nikala jata hai (Lahiri ayanamsa) aur Swiss Ephemeris se check kiya gaya hai. Birth time na ho to din ke beech ka Moon liya jata hai.",
@@ -1820,7 +1823,8 @@
     "milan.k.grahaMaitri": "Mann ka mel aur dosti: dono Moon sign ke swami ek-doosre ko kaise dekhte hain.",
     "milan.k.gana": "Swabhav: har nakshatra ka Deva, Manushya ya Rakshasa gana.",
     "milan.k.bhakoot": "Parivaar ka sukh aur samriddhi: dono Moon signs ke beech ki doori.",
-    "milan.k.nadi": "Sehat aur santaan: har nakshatra ki nadi (Adi, Madhya, Antya). Sabse bhaari koota."
+    "milan.k.nadi": "Sehat aur santaan: har nakshatra ki nadi (Adi, Madhya, Antya). Sabse bhaari koota.",
+    "milan.howItWorks": "Kundli matching kaise hoti hai"
   },
   "mr": {
     "nav.today": "आज",

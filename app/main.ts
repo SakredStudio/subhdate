@@ -528,17 +528,19 @@ async function renderSettings() {
 
 // ---------- Onboarding (first run: language + city) ----------
 function renderWelcome() {
+  // A visitor who arrived on a feature's link (e.g. /kundli-matching/ → #/milan) goes there after this screen, not to Today.
+  const deep = (location.hash.match(/^#\/(milan|naam|muhurta|festivals|shagun)(?:$|\/)/) ?? [])[1];
   const langs = U.languages as { code: Lang; native: string; en: string; beta?: boolean }[];
   view.innerHTML = `<div class="hero">${heroArt}<h1 style="font-weight:300;font-size:32px">ShubhDate</h1><p class="muted small">${t('settings.language')}</p></div>
   <div class="lang-grid">${langs.map(l => `<div class="lang-cell ${S.lang === l.code ? 'selected' : ''}" data-lang="${l.code}"><div class="native">${esc(l.native)}</div><div class="en">${esc(l.en)}${l.beta ? ` <span class="beta">beta</span>` : ''}</div></div>`).join('')}</div>
   <div class="card mt"><div class="label">${t('settings.city')}</div><button class="btn btn-outline" id="w-city">${esc(S.city.name)} · ${esc(S.city.region)}</button></div>
   <div class="card"><div class="field"><label>${t('settings.region')}</label><select id="w-region">${(['north', 'west', 'south', 'east', 'diaspora'] as const).map(r => `<option value="${r}" ${S.region === r ? 'selected' : ''}>${t('settings.' + r)}</option>`).join('')}</select></div></div>
-  <button class="btn btn-gold" id="w-go">✨ ${t('nav.today')}</button>
+  <button class="btn btn-gold" id="w-go">${deep === 'milan' ? `💞 ${t('milan.title')}` : `✨ ${t('nav.today')}`}</button>
   <p class="small dim center mt">No ads · no account · birth data stays on this phone</p>`;
   view.querySelectorAll('[data-lang]').forEach(el => el.addEventListener('click', () => { S.lang = (el as HTMLElement).dataset.lang as Lang; saveSettings(); updateChrome(); renderWelcome(); }));
   view.querySelector('#w-city')!.addEventListener('click', () => cityPicker(c => { S.city = c; saveSettings(); updateChrome(); renderWelcome(); }));
   view.querySelector('#w-region')!.addEventListener('change', e => { S.region = (e.target as HTMLSelectElement).value as any; S.monthSystem = S.region === 'north' || S.region === 'diaspora' ? 'purnimanta' : 'amanta'; saveSettings(); });
-  view.querySelector('#w-go')!.addEventListener('click', () => { S.onboarded = true; saveSettings(); location.hash = '#/today'; });
+  view.querySelector('#w-go')!.addEventListener('click', () => { S.onboarded = true; saveSettings(); if (deep) route(); else location.hash = '#/today'; });
 }
 
 // ---------- Report gate ----------

@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://shubhdate.sakredstudio.ca/sitemap.xml
