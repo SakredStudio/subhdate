@@ -199,17 +199,19 @@ function yogas(g: Record<Graha, GrahaPosition>, lagna: Point | null): YogaHit[] 
     note: 'Some texts also count Moon and Mars in mutual 7th aspect; this check uses conjunction only.', source: SRC,
   });
   // Pancha Mahapurusha: Mars, Mercury, Jupiter, Venus or Saturn in own/moolatrikona/exalted sign, in a kendra from the Lagna.
+  const DIG_WORDS: Record<Dignity, string> = { exalted: 'exalted', moolatrikona: 'in its moolatrikona sign', own: 'in its own sign', friendly: "in a friend's sign", neutral: 'in a neutral sign', enemy: "in an enemy's sign", debilitated: 'debilitated' };
+  const where = (p: Graha) => `${p} is ${DIG_WORDS[g[p].dignity!]} (${g[p].rashiName})`;
   const MPY: [Graha, string, string][] = [['Mars', 'ruchaka', 'Ruchaka'], ['Mercury', 'bhadra', 'Bhadra'], ['Jupiter', 'hamsa', 'Hamsa'], ['Venus', 'malavya', 'Malavya'], ['Saturn', 'shasha', 'Shasha']];
   for (const [p, id, name] of MPY) {
     const strong = g[p].dignity === 'own' || g[p].dignity === 'exalted' || g[p].dignity === 'moolatrikona';
     if (!lagna) {
-      out.push({ id, name, present: false, detail: `Needs the birth time (a kendra from the Lagna). ${p} is ${g[p].dignity} in ${g[p].rashiName}.`, note: 'Not checked without a birth time.', source: SRC });
+      out.push({ id, name, present: false, detail: `Needs the birth time (a kendra from the Lagna). ${where(p)}.`, note: 'Not checked without a birth time.', source: SRC });
       continue;
     }
     const h = g[p].house!;
     out.push({
       id, name, present: strong && KENDRA.includes(h),
-      detail: `${p} is ${g[p].dignity} in ${g[p].rashiName}, house ${h} (needs own or exalted sign in house 1, 4, 7 or 10).`,
+      detail: `${where(p)}, house ${h} (needs own or exalted sign in house 1, 4, 7 or 10).`,
       note: 'Each one is in about one chart in eleven; about one chart in three has at least one of the five.', source: SRC,
     });
   }
@@ -223,7 +225,7 @@ function yogas(g: Record<Graha, GrahaPosition>, lagna: Point | null): YogaHit[] 
     detail: kemadruma
       ? `No graha in the 2nd or 12th from the Moon.${cancelBy.length ? ` Cancelled: ${cancelBy.join(', ')} in a kendra from the ${lagna ? 'Lagna or Moon' : 'Moon'}.` : ''}`
       : `${flank.join(', ')} flank the Moon, so it does not form.`,
-    note: 'Almost always cancelled by the classical exceptions; never present it as a curse.', source: SRC,
+    note: 'Common before the classical exceptions (about four charts in ten); after them it remains in about one chart in seventy. It describes a theme, not a fixed outcome.', source: SRC,
   });
   return out;
 }
