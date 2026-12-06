@@ -123,24 +123,37 @@ export function festivals(from: string, to: string, place: Place, opts: { region
     }
     const tithis = Array.isArray(def.tithi) ? def.tithi : [def.tithi!];
     for (const tithi of tithis) {
+      // The lunar month the tithi's occurrence in day i belongs to. Usually the month at sunrise, but when the day
+      // starts on Amavasya and the tithi begins after that new moon (Pratipada, Dwitiya...), it is already the NEXT
+      // month. Reading the sunrise month there put Govardhan (Kartika Shukla 1) on 2026-12-08, the first day of
+      // Margashirsha, whenever the search window did not also hold the real date (the Today page asks for 3 days).
+      const masaOf = (i: number) => {
+        const p = days[i];
+        const at = p.tithi.findIndex(s => s.num === tithi);
+        const nm = p.tithi.findIndex(s => s.num === 30);
+        if (tithi === 30 || nm < 0 || at <= nm) return p.masa.amanta;
+        const next = days[i + 1] ?? panchang(isoDate(addDays(localMidnightUtc(parseIsoDate(p.date).y, parseIsoDate(p.date).m, parseIsoDate(p.date).d, place.tz), 1), place.tz), place, { region });
+        return next.masa.amanta;
+      };
       for (let i = 0; i < days.length; i++) {
         const p = days[i];
-        if (def.masa != null && p.masa.amanta.index !== def.masa) continue;
-        if (def.masa != null && p.masa.amanta.adhika) continue;
+        const masa = masaOf(i);
+        if (def.masa != null && masa.index !== def.masa) continue;
+        if (def.masa != null && masa.adhika) continue;
         const q = qualifies(p, def, tithi, days[i - 1] ?? null);
         if (!q) continue;
         // among consecutive qualifying days keep the best (score 2 beats 1); for score 1 ties take the first
         const next = days[i + 1];
-        if (q === 1 && next && next.masa.amanta.index === p.masa.amanta.index && qualifies(next, def, tithi, p) === 2) continue;
+        if (q === 1 && next && next.masa.amanta.index === masa.index && qualifies(next, def, tithi, p) === 2) continue;
         // aparahna-vyapini festivals (Yama Dwitiya): when the tithi covers the afternoon on both days, the later day is taken (para-viddha)
-        if (q === 2 && def.rule === 'aparahna' && next && next.masa.amanta.index === p.masa.amanta.index && qualifies(next, def, tithi, p) === 2) continue;
-        const key = `${def.id}|${p.masa.amanta.index}|${tithi}|${p.masa.amanta.start.toISOString()}`;
+        if (q === 2 && def.rule === 'aparahna' && next && next.masa.amanta.index === masa.index && qualifies(next, def, tithi, p) === 2) continue;
+        const key = `${def.id}|${masa.index}|${tithi}|${masa.start.toISOString()}`;
         if (seen.has(key)) continue;
         seen.add(key);
         const res: FestivalResult = {
           id: def.id, names: def.names, date: p.date, deity: def.deity, rule: def.rule, source: def.source,
           window: windowFor(p, def, tithi), moonrise: def.rule === 'moonrise' ? p.moonrise : undefined,
-          tithiLabel: `${MASA_NAMES[(def.masa ?? p.masa.amanta.index) - 1]} ${tithi > 15 ? 'Krishna' : 'Shukla'} ${tithiName(tithi)}`,
+          tithiLabel: `${MASA_NAMES[(def.masa ?? masa.index) - 1]} ${tithi > 15 ? 'Krishna' : 'Shukla'} ${tithiName(tithi)}`,
           note: def.note,
         };
         if (def.window === 'pradosha_no_bhadra' && res.window) {

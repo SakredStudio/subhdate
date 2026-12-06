@@ -225,11 +225,17 @@ function onClockTick() {
   updateDesktopRails(true, true);
 }
 let festCache: { key: string; list: any[] } | null = null;
+// Saved festival lists are keyed on this: raise it whenever engine/festivals.ts or data/festivals.json changes results
+// (f2 = 2026-12-06, a tithi after a same-day new moon belongs to the next month).
+const FEST_CACHE_V = 'f2';
 async function festivalsFor(from: string, to: string) {
   const key = `${from}|${to}|${S.city.lat}|${S.city.lon}|${S.region}|${S.lang}`;
   if (festCache?.key === key) return festCache.list;
+  // Kept between visits too (IndexedDB, like the day payloads), so a slow phone does not redo it on every open.
+  const stored = await db.cacheGet<any[]>(`fest|${key}|${S.sunrise}|${FEST_CACHE_V}`);
+  if (stored) { festCache = { key, list: stored }; return stored; }
   const list = await call('festivals', { from, to, place: place(), opts: { region: S.region }, lang: S.lang });
-  festCache = { key, list }; return list;
+  festCache = { key, list }; void db.cacheSet(`fest|${key}|${S.sunrise}|${FEST_CACHE_V}`, list); return list;
 }
 async function renderToday() {
   const seq = navSeq;
@@ -238,9 +244,6 @@ async function renderToday() {
   let d: any;
   try { d = await dayCached(date, place(), engineOpts(), S.lang, birthReq()); } catch (e: any) { if (isStale(seq)) return; view.innerHTML = `<div class="card">Error: ${esc(e.message)}</div>`; return; }
   if (isStale(seq)) return;
-  const fests = await festivalsFor(addIso(date, -1), addIso(date, 1)).catch(() => []);
-  if (isStale(seq)) return;
-  const todayFests = fests.filter((f: any) => f.date === date);
   const now = Date.now();
   const inWin = (w: any) => w && now >= new Date(w.start).getTime() && now < new Date(w.end).getTime();
   const span = (list: any[], labelKey: string) => list.map((x, i) => `${i ? `<span class="dim">${t('today.then')}</span> ` : ''}<b>${esc(x.label)}</b> <span class="muted">${t('today.till')} ${fmtTimeD(x.end, date)}${x.kshaya ? ' ·' + ' kshaya' : ''}</span>`).join('<br>');
@@ -260,7 +263,7 @@ async function renderToday() {
   ${showInstallBanner ? `<div class="banner ios-banner" id="ios-bar"><span class="small">📲 ${esc(t('ios.banner'))}</span><div style="display:flex;gap:6px;align-items:center;flex-shrink:0"><button class="btn btn-gold btn-small" id="ios-install" type="button">${esc(t('common.install'))}</button><button class="btn btn-outline btn-small" id="ios-dismiss" type="button" aria-label="${esc(t('common.close'))}">✕</button></div></div>` : ''}
   <div id="rate-slot"></div>
   ${isDiaspora ? `<div class="banner">🌏 ${t('today.diaspora')}</div>` : ''}
-  ${todayFests.length ? `<div class="card gold"><div class="label">${t('today.festival')}</div>${todayFests.map((f: any) => `<h2>${esc(f.name)}</h2><p class="small muted">${esc(f.tithiLabel ?? '')}${f.window ? ` · ${t('fest.window')} ${fmtTime(f.window.start)}–${fmtTime(f.window.end)}` : ''}${f.moonrise ? ` · ${t('fest.moonrise')} ${fmtTime(f.moonrise)}` : ''}${f.diaspora?.differs ? `<br>${t('fest.differs', { date: fmtDate(f.diaspora.delhiDate) })}` : ''}${f.noteText ? `<br>${esc(f.noteText)}` : ''}</p>`).join('')}</div>` : ''}
+  <div id="fest-slot"></div>
   <div class="card">
     <div class="row"><span class="k">${t('today.sunrise')}</span><span class="v"><b>${fmtTime(d.sunrise)}</b></span></div>
     <div class="row"><span class="k">${t('today.sunset')}</span><span class="v"><b>${fmtTime(d.sunset)}</b></span></div>
@@ -303,6 +306,13 @@ async function renderToday() {
   <p class="small dim center">Lahiri ayanamsa · ${S.sunrise === 'limb' ? 'upper-limb sunrise' : 'disc-centre sunrise'} · astronomy-engine · <a href="#/about">${t('settings.about')}</a></p>`;
   void mountGrahaPromo(view.querySelector('#graha-slot'), 'today');
   void mountRateCard(view.querySelector('#rate-slot'));
+  // Festivals come after the day is on screen: the page never waits for them (slow phones, busy PCs).
+  void festivalsFor(addIso(date, -1), addIso(date, 1)).catch(() => []).then((fests: any[]) => {
+    const slot = view.querySelector('#fest-slot');
+    const todayFests = fests.filter((f: any) => f.date === date);
+    if (isStale(seq) || !slot || !todayFests.length) return;
+    slot.innerHTML = `<div class="card gold"><div class="label">${t('today.festival')}</div>${todayFests.map((f: any) => `<h2>${esc(f.name)}</h2><p class="small muted">${esc(f.tithiLabel ?? '')}${f.window ? ` · ${t('fest.window')} ${fmtTime(f.window.start)}–${fmtTime(f.window.end)}` : ''}${f.moonrise ? ` · ${t('fest.moonrise')} ${fmtTime(f.moonrise)}` : ''}${f.diaspora?.differs ? `<br>${t('fest.differs', { date: fmtDate(f.diaspora.delhiDate) })}` : ''}${f.noteText ? `<br>${esc(f.noteText)}` : ''}</p>`).join('')}</div>`;
+  });
   view.querySelector('#prev')!.addEventListener('click', () => { todayDate = addIso(todayDate, -1); renderToday(); });
   view.querySelector('#next')!.addEventListener('click', () => { todayDate = addIso(todayDate, 1); renderToday(); });
   view.querySelector('#tod')!.addEventListener('click', () => { todayDate = todayWas = todayIso(); renderToday(); });

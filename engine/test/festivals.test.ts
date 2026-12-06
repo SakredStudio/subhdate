@@ -56,3 +56,25 @@ describe('festivals computed by rule (anchors from research/01 §3 and Drik page
     expect(a.find(f => f.id === 'govardhan')!.note).toBe('gujarati_new_year');
   });
 });
+
+// The Today page asks for 3 days only. A tithi that begins after the day's new moon belongs to the NEXT lunar month:
+// reading the sunrise month there showed Govardhan (Kartika Shukla 1) again on 2026-12-08, Margashirsha Shukla 1.
+describe('short windows give the same festivals as a long one (Today page asks for 3 days)', () => {
+  it('no second Govardhan a month after the real one, in Toronto or Delhi', () => {
+    for (const place of [TORONTO, DELHI]) {
+      expect(festivals('2026-12-07', '2026-12-09', place).map(f => f.id)).not.toContain('govardhan');
+      expect(festivals('2027-11-26', '2027-11-29', place).map(f => f.id)).not.toContain('govardhan');
+    }
+  });
+  it('the real Govardhan is still found from a 3-day window (Toronto 2026-11-09, Delhi 2026-11-10)', () => {
+    expect(festivals('2026-11-08', '2026-11-10', TORONTO).find(f => f.id === 'govardhan')?.date).toBe('2026-11-09');
+    expect(festivals('2026-11-09', '2026-11-11', DELHI).find(f => f.id === 'govardhan')?.date).toBe('2026-11-10');
+  });
+  it('every 3-day window from Oct to Dec 2026 agrees with the season list (Toronto)', () => {
+    const add = (d: string, n: number) => { const x = new Date(d + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
+    const season = new Set(festivals('2026-10-01', '2026-12-31', TORONTO).map(f => `${f.date} ${f.id}`));
+    for (let d = '2026-10-10'; d <= '2026-12-20'; d = add(d, 1)) {
+      for (const f of festivals(add(d, -1), add(d, 1), TORONTO).filter(f => f.date === d)) expect(season.has(`${d} ${f.id}`), `${d} ${f.id}`).toBe(true);
+    }
+  }, 300000);
+});
