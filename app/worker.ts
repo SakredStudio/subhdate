@@ -10,6 +10,7 @@ import { personal, janma } from '../engine/personal.ts';
 import { ayanamsaAt } from '../engine/astro.ts';
 import { buildReport } from '../engine/report.ts';
 import { naam } from '../engine/namakarana.ts';
+import { computeCompatibility } from '../engine/compatibility.ts';
 
 const iso = (d: Date | null | undefined) => d ? d.toISOString() : null;
 const win = (w: { start: Date; end: Date } | null | undefined) => w ? { start: w.start.toISOString(), end: w.end.toISOString() } : null;
@@ -75,6 +76,12 @@ const ops: Record<string, (a: any) => any> = {
       days: r.muhurta.days.map((d, i) => ({ date: d.date, score: d.score, vara: d.vara, tithi: d.tithi, nakshatra: d.nakshatra, headline: ex.days[i].headline, summary: ex.days[i].summary,
         windows: d.windows.map((w, j) => ({ start: iso(w.start), end: iso(w.end), score: w.score, choghadiya: w.choghadiya, nakshatra: w.nakshatra, tithi: w.tithi, keep: ex.days[i].windows[j].keep, avoid: ex.days[i].windows[j].avoid })) })),
     };
+  },
+  // Guna Milan (free): raw 36-point Ashtakoota from both janma Moons, Mangal of each kept apart.
+  milan: ({ bride, groom, lang }) => {
+    const r = computeCompatibility(bride, groom);
+    const side = (s: typeof r.bride) => ({ ...s, nakshatraLabel: term('nakshatra', s.nakshatraName, lang), rashiLabel: term('rashi', s.rashiName, lang) });
+    return { ...r, bride: side(r.bride), groom: side(r.groom) };
   },
   report: ({ req, lang, family, names }) => buildReport(req, { lang: lang ?? 'en', family, names }),
   scoreToday: ({ event, date, req }) => { const r = scoreDay(loadPack(event), date, req); return { score: r.score, windows: r.windows.map(w => ({ start: iso(w.start), end: iso(w.end), score: w.score })) }; },

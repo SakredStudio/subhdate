@@ -9,6 +9,7 @@ import { renderReport } from './screens/report.ts';
 import { closeReport } from './screens/report-shell.ts';
 import { webOffer, startWebCheckout, claimWebPurchase, restoreWebPurchase, takePaidSession, pendingPaidSession, forgetPaidSession, isFinalClaimError, type WebShop } from './webpay.ts';
 import { renderNaam, openSavedNaam } from './screens/naam.ts';
+import { renderMilan } from './screens/milan.ts';
 import { renderShagun } from './screens/shagun.ts';
 import { humanSource } from './format.ts';
 import { isEntitled, isReportUnlocked as reportUnlockedFor, useStore, consumeReport, listMyReports, type MyReport } from './entitlement.ts';
@@ -319,6 +320,7 @@ async function renderMuhurta() {
   if (isStale(seq)) return;
   const from = lastReq?.from ?? todayIso(); const to = lastReq?.to ?? addIso(from, 60);
   view.innerHTML = `<h1>${t('muhurta.title')}</h1><p class="muted small">${t('muhurta.sub')}</p>
+  <a class="card naam-cta" href="#/milan">💞 ${t('milan.cta')} ›</a>
   <a class="card naam-cta" href="#/naam">👶 ${t('naam.cta')} ›</a>
   <a class="card naam-cta" href="#/shagun">🎁 ${t('shagun.cta')} ›</a>
   <div class="card">
@@ -728,6 +730,7 @@ async function updateDesktopRails(force = false, nowOnly = false) {
           <a class="quick-chip" href="#/muhurta">🏠 Griha Pravesh</a>
           <a class="quick-chip" href="#/muhurta">🚗 Vahana</a>
           <a class="quick-chip" href="#/naam">👶 Naam Karan</a>
+          <a class="quick-chip" href="#/milan">💞 Guna Milan</a>
         </div>
       </div>
       <div id="graha-rail"></div>`;
@@ -766,6 +769,7 @@ function route() {
     case 'muhurta': return renderMuhurta();
     case 'result': return renderResult(Number(arg));
     case 'naam': return renderNaam(view, { isCurrent: ((q) => () => !isStale(q))(navSeq), t, lang: S.lang, region: S.region, base: BASE, city: S.city, esc, fmtTime, fmtDate, scoreRing, toast, call, pickCity: cityPicker, webShop, payError: showPayError, isUnlocked: isNaamUnlocked, onFirstFullRender: (key, form) => { consumeReport(key, undefined, undefined, { req: form, label: '', city: form.city.name }).catch(() => null); } });
+    case 'milan': return renderMilan(view, { isCurrent: ((q) => () => !isStale(q))(navSeq), t, lang: S.lang, city: S.city, esc, toast, call, pickCity: cityPicker });
     case 'shagun': return renderShagun(view, { isCurrent: ((q) => () => !isStale(q))(navSeq), t, lang: S.lang, base: BASE, esc, fmtDate, toast, sheet, closeSheet, isUnlocked: isShagunUnlocked, sub: arg ? [arg, ...rest].join('/') : undefined });
     case 'report': {
       // The key and the request are fixed here, for this render: every check and the credit use the same report.

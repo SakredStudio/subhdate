@@ -167,6 +167,22 @@ ul.reasons li.avoid::marker { color: var(--avoid); }
 
 /* Namakarana */
 .naam-cta { display: block; text-decoration: none; color: var(--gold-light); font-weight: 500; margin: 10px 0 14px; }
+/* Guna Milan (#/milan) */
+.milan-total { display: flex; align-items: baseline; gap: 6px; margin: 4px 0 2px; }
+.milan-total b { font-size: 52px; line-height: 1; font-family: 'Cormorant Garamond', serif; }
+.milan-total span { font-size: 18px; color: var(--muted, #6C604E); }
+.milan-band { font-weight: 600; margin-bottom: 8px; }
+.milan-band.band-low { color: #9a3b2e; }
+.milan-koota { border-top: 1px solid var(--line, rgba(0,0,0,.08)); padding: 10px 0; }
+.milan-koota summary { display: flex; align-items: center; gap: 8px; cursor: pointer; list-style: none; min-height: 32px; }
+.milan-koota summary::-webkit-details-marker { display: none; }
+.milan-kname { font-weight: 500; min-width: 96px; }
+.milan-kvals { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.milan-kpts { margin-left: auto; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.milan-kpts.zero { color: #9a3b2e; }
+.milan-sum { display: flex; align-items: center; }
+.milan-notes { padding-left: 18px; margin: 6px 0; }
+.milan-notes li { margin: 6px 0; }
 .naam-sylrow { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
 .naam-pada { font: inherit; background: none; border: 0; padding: 0; color: inherit; cursor: pointer; display: inline-flex; flex-direction: column; align-items: center; gap: 3px; }
 .naam-pada:active { transform: scale(.96); }
