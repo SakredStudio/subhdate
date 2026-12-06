@@ -110,6 +110,14 @@ From the conversion audit of 2026-11-29. App only; `worker/` untouched.
 - Tests 176 → 219, typecheck clean, build ok. Checked in a desktop browser on localhost with a mocked Worker and a mocked Digital Goods service; **not** checked on a phone, in the Play app, or with a real payment.
 - Known and left alone (Worker): a Play Family plan claimed on one phone answers 409 on another phone; "Delete my data" deletes a website Family plan row, so its restore code stops working. The new copy says what is true today.
 
+## Compatibility Report, paid (2026-12-06, LIVE, commit `76396c1`, Worker version 0fd2e57b)
+
+- Sold under #/milan's free result. Uses the one-time report credit `report_single` (CA$6.99, same Play/Stripe product as the Muhurta Report); the Family plan unlocks it. No new store products.
+- Key `milan|<bride date|time or x|lat,lon>|<groom …>` (`milanKey` in app/screens/milan.ts); a new pair needs a new credit. Listed under Saved → My reports (kind `milan`, reopens via `openSavedMilan`).
+- Deck (report-shell): cover, both births, 8-koota table, each koota explained (2 slides), doshas + Mangal, method. Strings `milan.report*`, `milan.rp.*`, `milan.k.*`; hi/gu are Claude drafts.
+- Worker: `/v1/web/checkout` accepts `back: 'milan'`; Stripe description "ShubhDate Compatibility Report". Play's purchase sheet still says the `report_single` title ("Muhurta Report") until Soul renames it in Play Console.
+- Verified: 269 app + 67 Worker tests, live checkout returns 200 for back=milan, live card shows CA$6.99. Not verified: a real purchase end to end, reopening from My reports.
+
 ## Guna Milan free screen (2026-12-06, LIVE, commit `94b58c4`)
 - `#/milan` (`app/screens/milan.ts`, worker op `milan` → `computeCompatibility`): bride + groom births (time-unknown toggle, own city each) → raw 36-point Ashtakoota with Drik's band, 8 kootas (tap for how each is scored), Nadi/Bhakoot notes, Mangal per person (only with a birth time), "Share the score" text. Births stay in localStorage `shubhdate.milan`. Card first on the Muhurta screen; "Guna Milan" chip in the desktop rail. sw v25.
 - Strings `milan.*` (29) in EN/HI/GU/Hinglish; HI/GU are Claude drafts (native review pending). Engine koota details and dosha notes are English in every language.
