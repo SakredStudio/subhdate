@@ -238,9 +238,11 @@ export function midpoint(a: Date, b: Date): Date {
 }
 
 export interface EclipseEvent { kind: 'solar' | 'lunar'; peak: Date; }
-/** Next lunar eclipse (any kind, global) after `start`. */
+/** Next partial or total lunar eclipse after `start`. Penumbral ones are skipped: the Moon only dims, no sutak is kept and
+ *  panchangs (Drik included) do not treat them as grahana, so they must not bar muhurta days (all three in 2027 are penumbral). */
 export function nextLunarEclipse(start: Date): EclipseEvent {
-  const e = A.SearchLunarEclipse(start);
+  let e = A.SearchLunarEclipse(start);
+  while (e.kind === A.EclipseKind.Penumbral) e = A.NextLunarEclipse(e.peak);
   return { kind: 'lunar', peak: e.peak.date };
 }
 /** Next solar eclipse anywhere on Earth after `start`. */

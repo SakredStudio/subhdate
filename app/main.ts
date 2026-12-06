@@ -326,17 +326,22 @@ async function renderToday() {
 // ---------- Muhurta ----------
 let lastResult: any = null; let lastReq: any = null;
 const EVENT_ICONS: Record<string, string> = { vivaha: '💍', griha_pravesh: '🏠', sagai: '💐', vahana: '🚗', vyapara: '🏪', namakarana: '👶', annaprashana: '🍚', mundan: '✂️', yatra: '✈️', new_job: '💼', exam_interview: '🎓', bhoomi_puja: '🪔' };
-async function renderMuhurta() {
+/** #/muhurta/<event>/<YYYY-MM> (from the Vivah Muhurat search pages) preselects the event and starts the search on that
+ *  month for the visitor's own city; a month already past starts today. */
+async function renderMuhurta(evArg?: string, monthArg?: string) {
   const seq = navSeq;
   const packs = await call('packs', { lang: S.lang });
   if (isStale(seq)) return;
-  const from = lastReq?.from ?? todayIso(); const to = lastReq?.to ?? addIso(from, 60);
+  const deepEv = evArg && packs.some((p: any) => p.id === evArg) ? evArg : null;
+  const deepFrom = deepEv && /^\d{4}-\d{2}$/.test(monthArg ?? '') ? (`${monthArg}-01` < todayIso() ? todayIso() : `${monthArg}-01`) : null;
+  const selEv = deepEv ?? lastReq?.event;
+  const from = deepFrom ?? lastReq?.from ?? todayIso(); const to = deepFrom ? addIso(deepFrom, 45) : lastReq?.to ?? addIso(from, 60);
   view.innerHTML = `<h1>${t('muhurta.title')}</h1><p class="muted small">${t('muhurta.sub')}</p>
   <a class="card naam-cta" href="#/milan">💞 ${t('milan.cta')} ›</a>
   <a class="card naam-cta" href="#/naam">👶 ${t('naam.cta')} ›</a>
   <a class="card naam-cta" href="#/shagun">🎁 ${t('shagun.cta')} ›</a>
   <div class="card">
-    <div class="field"><label>${t('muhurta.event')}</label><select id="ev">${packs.map((p: any) => `<option value="${p.id}" ${lastReq?.event === p.id ? 'selected' : ''}>${EVENT_ICONS[p.id] ?? ''} ${esc(p.name)}</option>`).join('')}</select></div>
+    <div class="field"><label>${t('muhurta.event')}</label><select id="ev">${packs.map((p: any) => `<option value="${p.id}" ${selEv === p.id ? 'selected' : ''}>${EVENT_ICONS[p.id] ?? ''} ${esc(p.name)}</option>`).join('')}</select></div>
     <div class="grid2"><div class="field"><label>${t('muhurta.from')}</label><input id="from" type="date" value="${from}"></div><div class="field"><label>${t('muhurta.to')}</label><input id="to" type="date" value="${to}"></div></div>
     <div class="field"><label>${t('muhurta.city')}</label><button class="btn btn-outline" id="pick-city" type="button">${esc(S.city.name)} · ${esc(S.city.region)}</button></div>
     <div class="field"><label>${t('muhurta.strictness')}</label><select id="strict"><option value="family">${t('muhurta.family')}</option><option value="standard" selected>${t('muhurta.standard')}</option><option value="relaxed">${t('muhurta.relaxed')}</option></select></div>
@@ -356,7 +361,8 @@ async function renderMuhurta() {
     renderResults(results);
   };
   view.querySelector('#find')!.addEventListener('click', run);
-  if (lastResult) renderResults(results);
+  if (deepFrom) run();
+  else if (lastResult) renderResults(results);
 }
 function renderResults(root: Element) {
   const r = lastResult;
@@ -783,7 +789,7 @@ function route() {
   updateDesktopRails();
   window.scrollTo(0, 0);
   switch (path) {
-    case 'muhurta': return renderMuhurta();
+    case 'muhurta': return renderMuhurta(arg, rest[0]);
     case 'result': return renderResult(Number(arg));
     case 'naam': return renderNaam(view, { isCurrent: ((q) => () => !isStale(q))(navSeq), t, lang: S.lang, region: S.region, base: BASE, city: S.city, esc, fmtTime, fmtDate, scoreRing, toast, call, pickCity: cityPicker, webShop, payError: showPayError, isUnlocked: isNaamUnlocked, onFirstFullRender: (key, form) => { consumeReport(key, undefined, undefined, { req: form, label: '', city: form.city.name }).catch(() => null); } });
     case 'milan': return renderMilan(view, { isCurrent: ((q) => () => !isStale(q))(navSeq), t, lang: S.lang, city: S.city, esc, toast, call, pickCity: cityPicker, base: BASE, fmtDate, webShop, payError: showPayError, isUnlocked: isReportUnlocked, onFirstFullRender: (key, form) => { consumeReport(key, undefined, undefined, { req: form, label: '', city: form.bride.city.name === form.groom.city.name ? form.bride.city.name : `${form.bride.city.name} · ${form.groom.city.name}` }).catch(() => null); } });

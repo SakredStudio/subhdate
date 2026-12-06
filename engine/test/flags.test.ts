@@ -94,4 +94,7 @@ describe('L3 flags: vara x nakshatra / tithi tables', () => {
     const f = ids('2026-08-28');
     expect(f.some(x => x === 'eclipse_day' || x === 'eclipse_window')).toBe(true);
   });
+  it('eclipse: the penumbral lunar eclipse of 2027-02-20 does not bar days (Drik lists 21-28 Feb 2027 for weddings)', () => {
+    for (const d of ['2027-02-20', '2027-02-23', '2027-02-26']) expect(ids(d).some(x => x.startsWith('eclipse'))).toBe(false);
+  });
 });
