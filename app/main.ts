@@ -42,7 +42,9 @@ function loadSettings(): Settings {
 function defaults(): Settings {
   const tz = normTz(Intl.DateTimeFormat().resolvedOptions().timeZone);
   const guess = CITIES.find(c => c.tz === tz) ?? DEFAULT_CITY;
-  const lang = (navigator.language || 'en').startsWith('hi') ? 'hi' : (navigator.language || '').startsWith('gu') ? 'gu' : 'en';
+  // A first visit from a language page (e.g. /hi/kundli-milan/ links to ?lang=hi#/milan) starts in that language.
+  const asked = new URLSearchParams(location.search).get('lang');
+  const lang = asked === 'hi' || asked === 'gu' ? asked : (navigator.language || 'en').startsWith('hi') ? 'hi' : (navigator.language || '').startsWith('gu') ? 'gu' : 'en';
   return { lang: lang as Lang, region: tz === 'Asia/Kolkata' ? 'north' : 'diaspora', monthSystem: tz === 'Asia/Kolkata' ? 'purnimanta' : 'purnimanta', sunrise: 'limb', abhijitWed: false, city: guess, birth: null, sankalpaScript: 'deva', onboarded: false, theme: 'paper' };
 }
 let S = loadSettings();
