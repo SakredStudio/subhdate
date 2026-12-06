@@ -129,7 +129,7 @@ const siteOrigin = (env: Env) => { const list = env.ALLOWED_ORIGIN.split(',').ma
 
 async function webCheckout(req: Request, env: Env): Promise<Response> {
   const b: any = await req.json().catch(() => null);
-  if (!b || !SKUS.includes(b.sku) || !isUuid(b.dev) || !['report', 'naam'].includes(b.back)) return json({ error: 'bad_request' }, 400, cors(env));
+  if (!b || !SKUS.includes(b.sku) || !isUuid(b.dev) || !['report', 'naam', 'milan'].includes(b.back)) return json({ error: 'bad_request' }, 400, cors(env));
   const sku = b.sku as Sku, dev = String(b.dev).toLowerCase();
   const priceId = priceIdFor(env, sku);
   if (!priceId || !webOffer(env, signingReady(env)).prices[sku]) return json({ error: 'web_checkout_not_configured' }, 503, cors(env));
@@ -141,7 +141,8 @@ async function webCheckout(req: Request, env: Env): Promise<Response> {
       successUrl: `${origin}/?paid={CHECKOUT_SESSION_ID}#/${b.back}`, cancelUrl: `${origin}/#/${b.back}`,
       metadata: { app: 'shubhdate', sku, dev, code },
       // The Family plan's code is its restore code, so it goes on the Stripe receipt too.
-      description: `ShubhDate ${PRODUCT_LABEL[sku]}${sku === 'family_annual' ? ` · restore code ${code}` : ''}`,
+      // A compatibility report is paid with the same one-time report credit; its receipt names what was bought.
+      description: `ShubhDate ${sku === 'report_single' && b.back === 'milan' ? 'Compatibility Report' : PRODUCT_LABEL[sku]}${sku === 'family_annual' ? ` · restore code ${code}` : ''}`,
       submitNote: CHECKOUT_TERMS,
     });
     return json({ url: s.url }, 200, cors(env));

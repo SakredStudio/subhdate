@@ -1,6 +1,13 @@
 // Guna Milan screen (#/milan), free: two births -> janma Moon of each -> the 8 kootas out of 36, as Drik Panchang
 // shows the raw score, with Nadi/Bhakoot notes and Mangal dosha kept apart from the number.
 // Both births stay on this device (localStorage); the engine runs in the Web Worker (op 'milan').
+// Paid: the Compatibility Report, a printable deck (report-shell.ts) bought with the one-time report credit
+// (report_single, the same product as a Muhurta Report); its key starts with 'milan|' (milanKey).
+import { getDeviceId, loadEntitlement } from '../entitlement.ts';
+import { openManageSubscriptions } from '../billing.ts';
+import type { WebShop } from '../webpay.ts';
+import { fillBuySlot, buyLoadingHtml, type PayErr } from './buy-slot.ts';
+import { loadReportFonts, reportDeck, reportToolbar, mountReport, closeReport, slideTitle, label, heading, kv, list, chunk, licenceRef } from './report-shell.ts';
 
 export interface MilanCity { name: string; lat: number; lon: number; tz: string; region?: string }
 export interface MilanPerson { date: string; time: string | null; unk: boolean; city: MilanCity }
@@ -13,6 +20,17 @@ export interface MilanCtx {
   toast: (m: string) => void;
   call: (op: string, args: any) => Promise<any>;
   pickCity: (onPick: (c: MilanCity) => void) => void;
+  /** app base path (report logo and cover art) */
+  base?: string;
+  fmtDate?: (iso: string) => string;
+  /** asked with this pair's report key (milanKey): a report that already used a credit stays unlocked */
+  isUnlocked?: (key: string) => Promise<boolean>;
+  /** called when the full report is opened; main.ts uses a credit the first time and lists it under "My reports" */
+  onFirstFullRender?: (key: string, form: MilanForm) => void;
+  /** the website's Stripe checkout; resolves null while it is not set up, rejects when its prices could not be loaded or this is the Play app */
+  webShop?: () => Promise<WebShop | null>;
+  /** the error sheet that stays (a failed purchase or confirmation) */
+  payError?: (e: PayErr) => void;
 }
 
 const FORM_KEY = 'shubhdate.milan';
@@ -37,6 +55,22 @@ export function parseMilanForm(raw: string | null, fallback: MilanCity): MilanFo
 
 /** The engine's Birth for one person: no time when unknown or empty (the engine then reads the whole day). */
 export const toBirth = (p: MilanPerson) => ({ date: p.date, time: p.unk ? null : (p.time || null), place: { name: p.city.name, lat: p.city.lat, lon: p.city.lon, tz: p.city.tz } });
+
+/** "My reports": put a stored pair back into the form, so opening #/milan scores it (and shows its paid report) again.
+ *  Only a pair that reproduces the paid key is stored, so no new credit is used. */
+export function openSavedMilan(raw: unknown): boolean {
+  const f = parseMilanForm(JSON.stringify(raw ?? null), { name: '', lat: NaN, lon: NaN, tz: '' });
+  if (!f.bride.date || !f.groom.date || !isCity(f.bride.city) || !isCity(f.groom.city)) return false;
+  localStorage.setItem(FORM_KEY, JSON.stringify(f));
+  return true;
+}
+
+/** The paid report's key: both births as the engine reads them (an unknown time counts as 'x'), bride first.
+ *  Starts with 'milan|' so it uses the one-time report credit and is listed as a compatibility report. */
+export function milanKey(f: MilanForm): string {
+  const one = (p: MilanPerson) => { const b = toBirth(p); return `${b.date}|${b.time || 'x'}|${b.place.lat.toFixed(2)},${b.place.lon.toFixed(2)}`; };
+  return `milan|${one(f.bride)}|${one(f.groom)}`;
+}
 
 /** Plain text for WhatsApp / copy. */
 export function shareText(total: number, bandLabel: string, t: MilanCtx['t']): string {
@@ -94,7 +128,7 @@ export function renderMilan(view: HTMLElement, c: MilanCtx) {
     try {
       const r = await c.call('milan', { bride: toBirth(form.bride), groom: toBirth(form.groom), lang: c.lang });
       if (my !== seq || c.isCurrent?.() === false) return;
-      renderResult(out, r, c);
+      void renderResult(out, form, r, c);
       if (scroll) out.scrollIntoView({ behavior: 'smooth', block: 'start' });
     } catch (e: any) {
       if (my === seq) out.innerHTML = `<div class="card">${esc(t('milan.error'))} <span class="small muted">${esc(e?.message ?? '')}</span></div>`;
@@ -133,7 +167,7 @@ export function renderMilan(view: HTMLElement, c: MilanCtx) {
   if (f.bride.date && f.groom.date) void run(false);
 }
 
-function renderResult(out: HTMLElement, r: any, c: MilanCtx) {
+async function renderResult(out: HTMLElement, form: MilanForm, r: any, c: MilanCtx) {
   const { t, esc } = c;
   const bandLabel = t('milan.band.' + r.band);
   const moon = (s: any) => `${esc(s.nakshatraLabel)} · ${t('naam.pada')} ${s.pada} · ${esc(s.rashiLabel)}`;
@@ -161,6 +195,7 @@ function renderResult(out: HTMLElement, r: any, c: MilanCtx) {
       <div class="row"><span class="k">🤵 ${t('milan.groom')}</span><span class="v">${mangal(r.mangal.groom)}</span></div>
       <p class="small muted">${esc(r.mangal.note)}</p>
     </div>
+    <div id="m-report-slot"></div>
     <p class="small dim">${t('milan.method')}</p>
     <p class="small muted">${t('milan.disclaimer')}</p>`;
   out.querySelector('#m-share')!.addEventListener('click', async () => {
@@ -171,4 +206,89 @@ function renderResult(out: HTMLElement, r: any, c: MilanCtx) {
       else { await nav.clipboard?.writeText(text); c.toast(t('common.copied')); }
     } catch { /* cancelled */ }
   });
+  await reportCard(out, form, r, c);
+}
+
+// ---- The paid report card under the free result: "Open report" when this pair is unlocked, else the buy block ----
+async function reportCard(out: HTMLElement, form: MilanForm, r: any, c: MilanCtx) {
+  const { t } = c;
+  if (!c.isUnlocked) return; // no shop wired (tests, or a host without payments): the free screen only
+  const key = milanKey(form);
+  const unlocked = await c.isUnlocked(key).catch(() => false);
+  const ent = unlocked ? await loadEntitlement().catch(() => null) : null;
+  if (c.isCurrent?.() === false) return;
+  const slot = out.querySelector<HTMLElement>('#m-report-slot');
+  if (!slot) return;
+  slot.innerHTML = `<div class="card ${unlocked ? '' : 'gold'}"><div class="label">📄 ${t('milan.report')}</div><p class="small">${t('milan.reportIntro')}</p>
+    ${unlocked ? `<button class="btn btn-gold" id="m-report" type="button">📄 ${t('naam.openReport')}</button>${ent?.entitlement.sku === 'family_annual' && ent.entitlement.source === 'play' ? `<p class="small muted"><a href="#" id="m-manage">${t('settings.manageSub')}</a></p>` : ''}` : `<div id="m-buy-slot">${buyLoadingHtml(t)}</div>`}</div>`;
+  slot.querySelector('#m-report')?.addEventListener('click', () => { c.onFirstFullRender?.(key, form); renderMilanReport(form, r, c); });
+  slot.querySelector('#m-manage')?.addEventListener('click', e => { e.preventDefault(); openManageSubscriptions(); });
+  const buySlot = slot.querySelector<HTMLElement>('#m-buy-slot');
+  if (buySlot) void fillBuySlot({ slot: buySlot, single: 'report_single', singleLabelKey: 'milan.buy', scopeKey: 'milan.scopeNote', back: 'milan', t, toast: c.toast, payError: c.payError, webShop: c.webShop, isCurrent: c.isCurrent, onUnlocked: () => { void reportCard(out, form, r, c); } });
+}
+
+/** What each koota looks at, in plain words (milan.k.<id>). */
+export const KOOTA_IDS = ['varna', 'vashya', 'tara', 'yoni', 'grahaMaitri', 'gana', 'bhakoot', 'nadi'] as const;
+
+// ---- The paid report: the same slide deck as every other paid report (report-shell.ts) ----
+function renderMilanReport(form: MilanForm, r: any, c: MilanCtx) {
+  const { t, esc } = c;
+  const fmtDate = c.fmtDate ?? ((iso: string) => iso);
+  loadReportFonts();
+  const view = document.getElementById('view')!;
+  const bandLabel = t('milan.band.' + r.band);
+  const both = form.bride.city.name === form.groom.city.name ? esc(form.bride.city.name) : `${esc(form.bride.city.name)} · ${esc(form.groom.city.name)}`;
+  const deck = reportDeck({ base: c.base ?? './', brand: `ShubhDate · ${esc(t('milan.reportTitle'))}`, subject: both, note: esc(t('milan.privacy')), licence: esc(t('report.licence', { ref: licenceRef(getDeviceId()) })) });
+  const moonLine = (s: any) => `${esc(s.nakshatraLabel)} · ${t('naam.pada')} ${s.pada}`;
+  const mangal = (v: boolean | null) => v === null ? t('milan.mangalUnknown') : v ? t('milan.mangalYes') : t('milan.mangalNo');
+  const genAt = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date());
+
+  const cover = deck.cover({
+    kicker: esc(t('milan.reportTitle')), title: `${fmtPts(r.total)}<span class="rp-muted"> / 36</span>`,
+    sub: esc(bandLabel),
+    forLine: `👰 ${moonLine(r.bride)} &nbsp;·&nbsp; 🤵 ${moonLine(r.groom)}`,
+    facts: [
+      [t('milan.bride'), esc(fmtDate(form.bride.date))],
+      [t('milan.groom'), esc(fmtDate(form.groom.date))],
+      [t('milan.mangal'), `👰 ${esc(mangal(r.mangal.bride))}<br>🤵 ${esc(mangal(r.mangal.groom))}`],
+      [t('milan.rp.notesCount'), String(r.notes.length)],
+    ],
+    fine: `${t('report.cover.generated')} ${esc(genAt)} · ${t('milan.rp.engine')}`,
+    note: t('report.cover.onDevice'),
+  });
+
+  // The two births, side by side.
+  const person = (s: 'bride' | 'groom') => {
+    const p = form[s], m = r[s];
+    return `<div class="rp-col top">${heading(`${s === 'bride' ? '👰' : '🤵'} ${t('milan.' + s)}`)}<div>
+      ${kv(t('naam.dob'), esc(fmtDate(p.date)))}${kv(t('naam.tob'), esc(p.unk || !p.time ? t('naam.timeUnknown') : p.time))}${kv(t('naam.city'), esc(p.city.name))}
+      ${kv(t('naam.janma'), `${esc(m.nakshatraLabel)} · ${t('naam.pada')} ${m.pada}`)}${kv(t('naam.rashi'), esc(m.rashiLabel))}
+      ${kv(t('naam.moonAt'), `${Number(m.moonLongitude).toFixed(4)}° (Lahiri)`)}${kv(t('milan.mangal'), esc(mangal(r.mangal[s])))}</div></div>`;
+  };
+  const births = deck.slide('rp-s-milan-births', `${slideTitle(t('milan.rp.births'), r.ambiguous ? esc(t('milan.ambiguous')) : undefined)}<div class="rp-cols">${person('bride')}${person('groom')}</div>`);
+
+  // The score at a glance: all eight kootas in one table, then the scale.
+  const rows = r.kootas.map((k: any) => `<tr class="${k.score === 0 ? 'flag' : ''}"><td><b>${esc(k.name)}</b><span class="rp-src">${esc(t('milan.k.' + k.id))}</span></td><td>${esc(k.bride)}</td><td>${esc(k.groom)}</td><td class="num ${k.score === 0 ? 'neg' : ''}">${fmtPts(k.score)} / ${k.max}</td></tr>`).join('');
+  const table = deck.slide('rp-s-milan-table', `${slideTitle(t('milan.kootas'), `${fmtPts(r.total)} / 36 · ${esc(bandLabel)}`)}
+    <table class="rp-table"><thead><tr><th>${t('milan.rp.koota')}</th><th>${t('milan.bride')}</th><th>${t('milan.groom')}</th><th class="num">${t('milan.rp.points')}</th></tr></thead>
+    <tbody>${rows}<tr><td><b>${t('milan.total')}</b></td><td></td><td></td><td class="num"><b>${fmtPts(r.total)} / 36</b></td></tr></tbody></table>
+    <p class="rp-small rp-muted">${t('milan.rp.scale')}</p>`);
+
+  // Each koota explained: what it reads, both values, and how this score came out. Four to a slide.
+  const kootaHtml = (k: any) => `<div class="rp-day"><div class="rp-dc-rank"><span class="rp-dc-time">${esc(k.name)}</span><b class="${k.score === 0 ? 'rp-neg' : ''}">${fmtPts(k.score)} / ${k.max}</b></div>
+      <div class="rp-small">${esc(t('milan.k.' + k.id))}</div>
+      <div>${kv(`👰 ${t('milan.bride')}`, esc(k.bride))}${kv(`🤵 ${t('milan.groom')}`, esc(k.groom))}</div>
+      <div class="rp-small rp-muted">${esc(k.detail)}</div></div>`;
+  const groups = chunk(r.kootas as any[], 4);
+  const detail = groups.map((g, i) => deck.slide('rp-s-milan-kootas', `${slideTitle(t('milan.rp.explained'))}<div class="rp-daygrid">${g.map(kootaHtml).join('')}</div>`, `${both} · ${i + 1} / ${groups.length}`)).join('');
+
+  // Doshas, cancellations and Mangal, then the method and its limits.
+  const notes = deck.slide('rp-s-milan-notes', `${slideTitle(t('milan.notes'))}
+    ${r.notes.length ? list(r.notes.map(esc)) : `<p>${t('milan.noNotes')}</p>`}
+    <div class="rp-block ruled">${label(t('milan.mangal'))}${kv(`👰 ${t('milan.bride')}`, esc(mangal(r.mangal.bride)))}${kv(`🤵 ${t('milan.groom')}`, esc(mangal(r.mangal.groom)))}<p class="rp-small rp-muted">${esc(r.mangal.note)}</p></div>`);
+  const method = deck.slide('rp-s-sources', `${slideTitle(t('milan.rp.method'))}${list([t('milan.method'), t('milan.rp.moon'), t('milan.rp.roles'), t('milan.rp.scale'), t('milan.disclaimer')])}`);
+
+  mountReport(view, reportToolbar({ backHref: '#/milan', back: t('milan.rp.back'), title: t('milan.reportTitle'), download: t('report.download') }), c.lang, `${cover}${births}${table}${detail}${notes}${method}`);
+  // The report replaces the screen in place, so "back" has no route change to ride on: rebuild the screen.
+  view.querySelector('#rp-back')?.addEventListener('click', (e) => { e.preventDefault(); closeReport(); renderMilan(view, c); window.scrollTo(0, 0); });
 }

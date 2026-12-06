@@ -113,6 +113,12 @@ describe('website purchase routes', () => {
     return created;
   }
 
+  it('a compatibility report is sold as the one-time report and comes back to Guna Milan', async () => {
+    const { db } = fakeDb(); const e = env(db); const made = stripe();
+    expect((await call(e, '/v1/web/checkout', { sku: 'report_single', dev: DEV, back: 'milan' })).status).toBe(200);
+    expect(made[0]).toMatchObject({ price: 'price_r', success_url: `${SITE}/?paid={CHECKOUT_SESSION_ID}#/milan`, cancel_url: `${SITE}/#/milan`, description: 'ShubhDate Compatibility Report' });
+  });
+
   it('config: prices when set up, nothing on a fresh deploy', async () => {
     const { db } = fakeDb();
     expect(await (await call(env(db), '/v1/web/config')).json()).toEqual({ enabled: true, prices: { report_single: 'CA$9', family_annual: 'CA$29' } });
@@ -150,6 +156,7 @@ describe('website purchase routes', () => {
     expect((await call(env(db), '/v1/web/checkout', { sku: 'naam_report', dev: DEV, back: 'naam' })).status).toBe(503);
     expect((await call(env(db), '/v1/web/checkout', { sku: 'report_single', dev: 'nope', back: 'report' })).status).toBe(400);
     expect((await call(env(db), '/v1/web/checkout', { sku: 'report_single', dev: DEV, back: 'https://evil.example' })).status).toBe(400);
+    expect((await call(env(db), '/v1/web/checkout', { sku: 'report_single', dev: DEV, back: 'milan/x' })).status).toBe(400);
   });
 
   it('Family plan: one year, a restore code, and it moves to another browser with that code', async () => {

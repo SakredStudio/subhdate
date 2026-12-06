@@ -1,6 +1,6 @@
 // The website's buy block for a paid report: the same buttons, note and restore-code box on every report screen.
 // Only rendered when main.ts hands the screen a WebShop, which it never does inside the Play app (Play Billing only there).
-import type { WebShop } from '../webpay.ts';
+import type { WebShop, BackScreen } from '../webpay.ts';
 import type { Sku } from '../entitlement.ts';
 
 type T = (k: string, p?: Record<string, string | number>) => string;
@@ -26,7 +26,7 @@ export function webBuyHtml(shop: WebShop, single: Sku, singleLabelKey: string, t
 
 /** Wire the block made by webBuyHtml. `onUnlocked` re-renders the screen after a restore. A failure opens the error
  *  sheet that stays (`payError`); without one it falls back to a toast. */
-export function wireWebBuy(root: ParentNode, shop: WebShop, back: 'report' | 'naam', o: { t: T; toast: (m: string) => void; onUnlocked: () => void; payError?: (e: { err: string; retry?: () => void; stage?: 'start' }) => void }) {
+export function wireWebBuy(root: ParentNode, shop: WebShop, back: BackScreen, o: { t: T; toast: (m: string) => void; onUnlocked: () => void; payError?: (e: { err: string; retry?: () => void; stage?: 'start' }) => void }) {
   const fail = (e: any, retry: () => void, stage?: 'start') => {
     const err = String(e?.code ?? e?.message ?? 'error');
     if (o.payError) o.payError({ err, retry, stage }); else o.toast(o.t('report.webFailed', { err }));

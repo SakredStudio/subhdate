@@ -4,7 +4,7 @@
 // arrive. A failed purchase or claim opens the error sheet that stays (ctx.payError, built in main.ts), not a toast.
 import { isPlayBillingAvailable, listProducts, purchase, restorePurchases, formatPrice, PurchaseError, type ProductDetails } from '../billing.ts';
 import type { Sku } from '../entitlement.ts';
-import type { WebShop } from '../webpay.ts';
+import type { WebShop, BackScreen } from '../webpay.ts';
 import { webBuyHtml, wireWebBuy } from './web-buy.ts';
 
 type T = (k: string, p?: Record<string, string | number>) => string;
@@ -36,7 +36,7 @@ export interface BuySlotOpts {
   singleLabelKey: string;
   /** the line that says what one purchase covers, e.g. 'report.scopeNote' */
   scopeKey: string;
-  back: 'report' | 'naam';
+  back: BackScreen;
   t: T; toast: (m: string) => void;
   payError?: (e: PayErr) => void;
   webShop?: () => Promise<WebShop | null>;

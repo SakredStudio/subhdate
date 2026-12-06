@@ -30,7 +30,7 @@ describe('service worker: what may replace the cached app shell', () => {
     expect(shouldCacheShell('/', '/', null)).toBe(false);
   });
   it('the fetch handler uses the rule, and the cache version is v24 with the matching ?v= stamp', () => {
-    expect(sw).toContain("const VERSION = 'shubhdate-v25'");
+    expect(sw).toContain("const VERSION = 'shubhdate-v26'");
     expect(sw).toMatch(/if \(shouldCacheShell\(url\.pathname, scopePath, res\)\) \{[^}]*c\.put\('\.\/index\.html'/);
     expect(sw.match(/c\.put\('\.\/index\.html'/g)).toHaveLength(1); // the only place the shell is written
     const html = readFileSync(new URL('../../app/index.html', import.meta.url), 'utf8');

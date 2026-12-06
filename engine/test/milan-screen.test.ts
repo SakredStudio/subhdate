@@ -1,7 +1,7 @@
 // Guna Milan screen helpers (app/screens/milan.ts) and its strings.
 import { describe, it, expect } from 'vitest';
 import UI from '../../i18n/ui.json';
-import { parseMilanForm, toBirth, shareText } from '../../app/screens/milan.ts';
+import { parseMilanForm, toBirth, shareText, milanKey, KOOTA_IDS } from '../../app/screens/milan.ts';
 import { computeCompatibility } from '../compatibility.ts';
 
 const TORONTO = { name: 'Toronto', lat: 43.65, lon: -79.38, tz: 'America/Toronto', region: 'Canada' };
@@ -40,6 +40,21 @@ describe('toBirth', () => {
   });
 });
 
+describe('milanKey (the paid report key)', () => {
+  const bride = { date: '1995-03-14', time: '06:30', unk: false, city: DELHI };
+  const groom = { date: '1993-11-02', time: '21:05', unk: false, city: TORONTO };
+  it('names both births, bride first, and uses the one-time report credit (not a naming key)', () => {
+    const k = milanKey({ bride, groom });
+    expect(k).toBe('milan|1995-03-14|06:30|28.61,77.21|1993-11-02|21:05|43.65,-79.38');
+    expect(k.startsWith('naam|')).toBe(false);
+    expect(milanKey({ bride: groom, groom: bride })).not.toBe(k);
+  });
+  it('an unknown time is one key, whatever time was left in the box', () => {
+    expect(milanKey({ bride: { ...bride, unk: true }, groom })).toBe(milanKey({ bride: { ...bride, time: null, unk: false }, groom }));
+    expect(milanKey({ bride: { ...bride, unk: true }, groom })).toContain('|1995-03-14|x|');
+  });
+});
+
 describe('strings', () => {
   const U = UI as any;
   const keys = Object.keys(U.en).filter(k => k.startsWith('milan.'));
@@ -50,6 +65,11 @@ describe('strings', () => {
       expect(U[l][k], `${l} ${k}`).toBeTruthy();
       expect((U[l][k].match(/\{\w+\}/g) ?? []).sort(), `${l} ${k}`).toEqual((U.en[k].match(/\{\w+\}/g) ?? []).sort());
     }
+  });
+  it('every koota the engine returns has its plain-words line', () => {
+    const r = computeCompatibility(toBirth({ date: '1995-03-14', time: '06:30', unk: false, city: DELHI }), toBirth({ date: '1993-11-02', time: null, unk: true, city: TORONTO }));
+    expect(r.kootas.map(k => k.id)).toEqual([...KOOTA_IDS]);
+    for (const id of KOOTA_IDS) expect(U.en[`milan.k.${id}`], id).toBeTruthy();
   });
   it('share text fills score, band and the link', () => {
     const t = (k: string, p?: Record<string, string | number>) => { let s = U.en[k]; for (const [a, b] of Object.entries(p ?? {})) s = s.replace(`{${a}}`, String(b)); return s; };

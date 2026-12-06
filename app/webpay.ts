@@ -7,13 +7,15 @@ import { WORKER_URL, IS_PLACEHOLDER } from './config.ts';
 import { getDeviceId, cacheEntitlement, verifyToken, type Sku, type Entitlement } from './entitlement.ts';
 import { PurchaseError, markBought } from './billing.ts';
 
+/** The screen Stripe sends the buyer back to (the Worker accepts only these). */
+export type BackScreen = 'report' | 'naam' | 'milan';
 /** `failed`: the Worker could not be reached, so this is not an answer (the next call asks again). */
 export interface WebOffer { enabled: boolean; prices: Partial<Record<Sku, string>>; failed?: boolean; }
 /** What a report screen needs to sell on the website. null while web checkout is not set up; never built inside the Play app. */
 export interface WebShop {
   prices: Partial<Record<Sku, string>>;
   /** Leaves the page for Stripe's checkout. `back` is the screen to return to. Rejects with PurchaseError if it cannot start. */
-  buy: (sku: Sku, back: 'report' | 'naam') => Promise<void>;
+  buy: (sku: Sku, back: BackScreen) => Promise<void>;
   /** Unlock a Family plan bought on the website in another browser. */
   restore: (code: string) => Promise<Entitlement>;
 }
@@ -47,7 +49,7 @@ async function keep(body: any): Promise<Entitlement> {
 }
 
 /** Ask the Worker for a Checkout page and go there. Resolves only if the browser somehow stays on the page. */
-export async function startWebCheckout(sku: Sku, back: 'report' | 'naam'): Promise<void> {
+export async function startWebCheckout(sku: Sku, back: BackScreen): Promise<void> {
   const j = await post('/v1/web/checkout', { sku, dev: getDeviceId(), back });
   if (typeof j.url !== 'string' || !/^https:\/\/checkout\.stripe\.com\//.test(j.url)) throw new PurchaseError('bad_checkout_url');
   location.assign(j.url);

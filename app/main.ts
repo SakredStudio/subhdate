@@ -9,7 +9,7 @@ import { renderReport } from './screens/report.ts';
 import { closeReport } from './screens/report-shell.ts';
 import { webOffer, startWebCheckout, claimWebPurchase, restoreWebPurchase, takePaidSession, pendingPaidSession, forgetPaidSession, isFinalClaimError, type WebShop } from './webpay.ts';
 import { renderNaam, openSavedNaam } from './screens/naam.ts';
-import { renderMilan } from './screens/milan.ts';
+import { renderMilan, openSavedMilan } from './screens/milan.ts';
 import { renderShagun } from './screens/shagun.ts';
 import { humanSource } from './format.ts';
 import { isEntitled, isReportUnlocked as reportUnlockedFor, useStore, consumeReport, listMyReports, type MyReport } from './entitlement.ts';
@@ -414,6 +414,7 @@ const validReq = (req: any) => !!req && typeof req.event === 'string' && typeof 
 /** Open a paid report again from its stored request: the request reproduces the paid key, so no new credit is used. */
 function openMyReport(r: MyReport) {
   if (r.kind === 'naam') { if (openSavedNaam(r.req)) location.hash = '#/naam'; return; }
+  if (r.kind === 'milan') { if (openSavedMilan(r.req)) location.hash = '#/milan'; return; }
   if (!validReq(r.req)) return;
   lastReq = r.req; lastResult = null; // the results list belonged to another search
   location.hash = '#/report';
@@ -422,7 +423,9 @@ async function renderSaved() {
   const seq = navSeq;
   const [list, mine] = await Promise.all([db.listSaved(), myOpenReports()]);
   if (isStale(seq)) return;
-  const mineHtml = mine.length ? `<h2>${t('myReports.title')}</h2><p class="small muted">${t('myReports.note')}</p>${mine.map((r, i) => r.kind === 'naam'
+  const mineHtml = mine.length ? `<h2>${t('myReports.title')}</h2><p class="small muted">${t('myReports.note')}</p>${mine.map((r, i) => r.kind === 'milan'
+    ? `<div class="card list-item" data-rep="${i}" style="align-items:center"><span class="ico">💞</span><div class="body"><div class="title">${esc(t('milan.reportTitle'))} · ${esc(r.city)}</div><div class="sub">👰 ${r.req?.bride?.date ? esc(fmtDate(r.req.bride.date)) : ''} · 🤵 ${r.req?.groom?.date ? esc(fmtDate(r.req.groom.date)) : ''}</div></div><span class="chev">›</span></div>`
+    : r.kind === 'naam'
     ? `<div class="card list-item" data-rep="${i}" style="align-items:center"><span class="ico">👶</span><div class="body"><div class="title">${esc(t('naam.reportTitle'))} · ${esc(r.city)}</div><div class="sub">${esc(t('naam.dob'))}: ${esc(fmtDate(r.req.date))}</div></div><span class="chev">›</span></div>`
     : `<div class="card list-item" data-rep="${i}" style="align-items:center"><span class="ico">${EVENT_ICONS[r.req.event] ?? '📄'}</span><div class="body"><div class="title">${esc(r.label || t('report.title'))} · ${esc(r.city)}</div><div class="sub">${esc(fmtDate(r.req.from))} – ${esc(fmtDate(r.req.to))}</div></div><span class="chev">›</span></div>`).join('')}<h2 class="mt">${t('saved.title')}</h2>` : '';
   view.innerHTML = `<h1>${t(mine.length ? 'nav.saved' : 'saved.title')}</h1>${mineHtml}${list.length ? list.map(s => `<div class="card list-item" style="align-items:center">${scoreRing(s.score)}<div class="body"><div class="title">${EVENT_ICONS[s.event] ?? ''} ${esc(s.eventName)} · ${esc(fmtDate(s.date))}</div><div class="sub">${fmtTime(s.start, s.place.tz)}–${fmtTime(s.end, s.place.tz)} · ${esc(s.place.name)}</div><div class="sub">${s.reasons.slice(0, 2).map(esc).join(' ')}</div></div><button class="btn btn-outline btn-small" data-rm="${esc(s.id)}">${t('saved.remove')}</button></div>`).join('') : `<div class="card center"><img src="${BASE}report-lotus.webp" width="84" height="84" alt="" aria-hidden="true" style="display:block;margin:4px auto 8px"><p class="muted">${t('saved.empty')}</p><a class="btn btn-gold" href="#/muhurta">${t('muhurta.title')}</a></div>`}`;
@@ -769,7 +772,7 @@ function route() {
     case 'muhurta': return renderMuhurta();
     case 'result': return renderResult(Number(arg));
     case 'naam': return renderNaam(view, { isCurrent: ((q) => () => !isStale(q))(navSeq), t, lang: S.lang, region: S.region, base: BASE, city: S.city, esc, fmtTime, fmtDate, scoreRing, toast, call, pickCity: cityPicker, webShop, payError: showPayError, isUnlocked: isNaamUnlocked, onFirstFullRender: (key, form) => { consumeReport(key, undefined, undefined, { req: form, label: '', city: form.city.name }).catch(() => null); } });
-    case 'milan': return renderMilan(view, { isCurrent: ((q) => () => !isStale(q))(navSeq), t, lang: S.lang, city: S.city, esc, toast, call, pickCity: cityPicker });
+    case 'milan': return renderMilan(view, { isCurrent: ((q) => () => !isStale(q))(navSeq), t, lang: S.lang, city: S.city, esc, toast, call, pickCity: cityPicker, base: BASE, fmtDate, webShop, payError: showPayError, isUnlocked: isReportUnlocked, onFirstFullRender: (key, form) => { consumeReport(key, undefined, undefined, { req: form, label: '', city: form.bride.city.name === form.groom.city.name ? form.bride.city.name : `${form.bride.city.name} · ${form.groom.city.name}` }).catch(() => null); } });
     case 'shagun': return renderShagun(view, { isCurrent: ((q) => () => !isStale(q))(navSeq), t, lang: S.lang, base: BASE, esc, fmtDate, toast, sheet, closeSheet, isUnlocked: isShagunUnlocked, sub: arg ? [arg, ...rest].join('/') : undefined });
     case 'report': {
       // The key and the request are fixed here, for this render: every check and the credit use the same report.
@@ -804,7 +807,7 @@ route();
   const before = await mark();
   await restoreSilently().catch(() => 0);
   await refreshIfStale().catch(() => null);
-  if ((await mark()) !== before && ['report', 'naam', 'shagun', 'saved', 'settings'].includes(location.hash.split('/')[1] ?? '')) route();
+  if ((await mark()) !== before && ['report', 'naam', 'milan', 'shagun', 'saved', 'settings'].includes(location.hash.split('/')[1] ?? '')) route();
 })();
 // "Today" follows the calendar: on return to the foreground and each minute while visible (see onClockTick).
 document.addEventListener('visibilitychange', onClockTick);

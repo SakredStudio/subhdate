@@ -115,7 +115,8 @@ export async function isEntitled(sku: Sku | Sku[], now = Date.now(), jwk: JsonWe
   return false;
 }
 type ReportKind = 'report_single' | 'naam_report';
-/** Report keys: Namakarana keys start with 'naam|', everything else is a muhurta report. */
+/** Report keys: Namakarana keys start with 'naam|'; everything else (a muhurta report, or a compatibility report whose
+ *  key starts with 'milan|') uses the one-time report credit. */
 const kindOf = (reportKey: string): ReportKind => reportKey.startsWith('naam|') ? 'naam_report' : 'report_single';
 const totalCredits = (e: Entitlement, kind: Sku): number => kind === 'naam_report' ? (e.naam ?? 0) : kind === 'report_single' ? (e.credits ?? 0) : 0;
 function creditsLeft(e: Entitlement, kind: Sku, consumed: string[]): number {
@@ -142,8 +143,8 @@ export async function isReportUnlocked(reportKey: string, now = Date.now(), jwk:
 export interface MyReport {
   /** the paid key (reportKey() / naamKey() in the app); the stored request reproduces it */
   key: string;
-  kind: 'muhurta' | 'naam';
-  /** the full request: the muhurta search, or the Namakarana form */
+  kind: 'muhurta' | 'naam' | 'milan';
+  /** the full request: the muhurta search, the Namakarana form, or the two births of a compatibility report */
   req: any;
   /** event name as shown when it was unlocked ('' for a naming report) */
   label: string;
@@ -161,7 +162,7 @@ export async function listMyReports(): Promise<MyReport[]> {
 async function rememberReport(reportKey: string, meta: MyReportMeta, now: number): Promise<void> {
   const list = await listMyReports();
   if (list.some(r => r.key === reportKey)) return;
-  const item: MyReport = { key: reportKey, kind: kindOf(reportKey) === 'naam_report' ? 'naam' : 'muhurta', req: meta.req, label: meta.label, city: meta.city, createdAt: new Date(now).toISOString() };
+  const item: MyReport = { key: reportKey, kind: kindOf(reportKey) === 'naam_report' ? 'naam' : reportKey.startsWith('milan|') ? 'milan' : 'muhurta', req: meta.req, label: meta.label, city: meta.city, createdAt: new Date(now).toISOString() };
   await S().set(REPORTS_KEY, [item, ...list].slice(0, MAX_REPORTS));
 }
 /** Consume one credit of the given kind when its full report is first rendered. Family plan is unlimited (no-op).

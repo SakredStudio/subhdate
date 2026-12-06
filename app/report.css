@@ -65,6 +65,7 @@
 .rp-table tr:last-child td { border-bottom: 0; }
 .rp-table th:first-child, .rp-table td:first-child { padding-left: 0; } .rp-table th:last-child, .rp-table td:last-child { padding-right: 0; }
 .rp-table .num { text-align: right; font-weight: 500; white-space: nowrap; } .rp-table .neg { color: var(--maroon); font-weight: 600; }
+.rp-neg { color: var(--maroon); font-weight: 600; }
 .rp-table .rp-src { display: block; font-size: 0.88em; color: var(--muted); }
 .rp-table tr.flag td { background: rgba(217,119,6,0.07); }
 .rp-table td b { font-weight: 500; }
