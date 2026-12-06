@@ -110,6 +110,13 @@ From the conversion audit of 2026-11-29. App only; `worker/` untouched.
 - Tests 176 → 219, typecheck clean, build ok. Checked in a desktop browser on localhost with a mocked Worker and a mocked Digital Goods service; **not** checked on a phone, in the Play app, or with a real payment.
 - Known and left alone (Worker): a Play Family plan claimed on one phone answers 409 on another phone; "Delete my data" deletes a website Family plan row, so its restore code stops working. The new copy says what is true today.
 
+## Kundli matching search page (2026-12-06, LIVE, commit `0d1e1cb`)
+
+- https://shubhdate.sakredstudio.ca/kundli-matching/ (public/kundli-matching/index.html, static, FAQPage JSON-LD), CTA into #/milan. robots.txt + sitemap.xml added.
+- First-run screen now continues to a linked feature (#/milan, #/naam, …) instead of Today.
+- Report scale line fixed to the engine's Drik bands (31+/21–30/17–20/≤16; Bhakoot 0: 26–29/21–25/≤20).
+- Next: Soul adds the sitemap in Google Search Console; Play listing line + screenshot for Guna Milan; HI/GU engine koota/notes text.
+
 ## Compatibility Report, paid (2026-12-06, LIVE, commit `76396c1`, Worker version 0fd2e57b)
 
 - Sold under #/milan's free result. Uses the one-time report credit `report_single` (CA$6.99, same Play/Stripe product as the Muhurta Report); the Family plan unlocks it. No new store products.
