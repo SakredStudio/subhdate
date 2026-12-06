@@ -98,7 +98,7 @@ export function renderMilan(view: HTMLElement, c: MilanCtx) {
   view.innerHTML = `<h1>${t('milan.title')}</h1><p class="muted small">${t('milan.intro')}</p>
     ${personCard('bride')}${personCard('groom')}
     <p class="small muted">${t('milan.rolesNote')}</p>
-    <p class="small muted">🔒 ${t('milan.privacy')} <a href="${c.lang === 'hi' ? 'hi/kundli-milan/' : 'kundli-matching/'}">${t('milan.howItWorks')}</a></p>
+    <p class="small muted">🔒 ${t('milan.privacy')} <a href="${c.lang === 'hi' ? 'hi/kundli-milan/' : c.lang === 'gu' ? 'gu/guna-melap/' : 'kundli-matching/'}">${t('milan.howItWorks')}</a></p>
     <div class="row" style="border:0;gap:8px"><button class="btn btn-gold" id="m-go" type="button">✦ ${t('milan.go')}</button><button class="btn btn-outline btn-small" id="m-clear" type="button">${t('settings.clearBirth')}</button></div>
     <div id="m-out"></div>`;
 
