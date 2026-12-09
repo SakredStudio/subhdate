@@ -1,6 +1,7 @@
 // Namakarana screen (#/naam): birth date/time/city -> janma nakshatra + pada, naming syllables, curated names,
 // shareable "Welcome, {name}" card, naming-ceremony dates, and a printable report gated by the naam_report credit
 // (Play Billing inside the TWA; the web shows the preview and explains). Birth details stay on this device.
+import { nakReading } from './nak-reading.ts';
 import { humanSource } from '../format.ts';
 import { openManageSubscriptions } from '../billing.ts';
 import { loadEntitlement, getDeviceId } from '../entitlement.ts';
@@ -246,6 +247,7 @@ function renderReport(form: Form, r: any, c: NaamCtx) {
         ${slideTitle(`${esc(x.nakshatraLabel)} · ${t('naam.pada')} ${x.pada}`)}
         <div>${kv(t('naam.rashi'), esc(x.rashiLabel))}${kv(t('naam.lord'), esc(x.lord))}${kv(t('naam.deity'), esc(x.deity))}${kv(t('naam.moonAt'), `${x.moonLongitude.toFixed(4)}° (Lahiri)`)}</div>
         ${x.gandMool ? `<p class="rp-small">⚠ ${t('naam.gandMool')}</p>` : ''}
+        ${(() => { const [sym, nature] = nakReading(c.lang, x.nakshatra); return `<div class="rp-block ruled">${label(t('naam.rp.nature'))}<p class="rp-small rp-muted">${esc(sym)}</p><p>${esc(nature)}</p></div>`; })()}
         <div class="rp-block">${label(t('naam.syllables'))}<div class="naam-sylrow">${x.syllables.map((s: any, i: number) => `<span class="${i + 1 === x.pada ? 'cur' : ''}">${sylHtml(s, c.lang)}</span>`).join('')}</div></div>
       </div>
       <div class="rp-col top w125">${nameTable(t('naam.boys'), x.names.boys)}${nameTable(t('naam.girls'), x.names.girls)}${x.names.boys.length + x.names.girls.length ? '' : `<p class="rp-small rp-muted">${t('naam.noNames')}</p>`}</div>
