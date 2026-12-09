@@ -95,7 +95,7 @@ const C: Record<L, any> = {
     reportH: 'The printable Muhurta Report',
     report: `The dates and times are free. For the family and the pandit there is an optional <b>Muhurta Report</b>: a printable PDF with the best wedding days in your range, the window times for your city, why each day was chosen, and what was avoided. It is CA$6.99 on the website (a local price in the Android app), or included in the Family plan, which unlocks every ShubhDate report for a year.`,
     reportCta: 'Search wedding dates',
-    matchLine: `Haven't matched the kundlis yet? <a href="../kundli-matching/">Free kundli matching (Guna Milan out of 36)</a> comes first.`,
+    matchLine: `Haven't matched the kundlis yet? <a href="../kundli-matching/">Free kundli matching (Guna Milan out of 36)</a> comes first. Moving into a new home? See <a href="../griha-pravesh-muhurat-2027/">griha pravesh muhurat 2027</a>.`,
     faqH: 'Questions',
     faq: [
       [`Which month has the most wedding dates in ${YEAR}?`, `${MONTHS.en[best[0] - 1]} (${count(best[0])} days), then ${MONTHS.en[best[1] - 1]} (${count(best[1])} days).`],
@@ -144,7 +144,7 @@ const C: Record<L, any> = {
     reportH: 'प्रिंट करने लायक मुहूर्त रिपोर्ट',
     report: `तिथियाँ और समय मुफ़्त हैं। परिवार और पंडित जी के लिए एक वैकल्पिक <b>मुहूर्त रिपोर्ट</b> है: प्रिंट करने लायक PDF, जिसमें आपकी चुनी अवधि के सबसे अच्छे विवाह के दिन, आपके शहर का समय, हर दिन क्यों चुना गया और किन बातों से बचा गया, सब होता है। वेबसाइट पर CA$6.99 (Android ऐप में स्थानीय मूल्य), या Family plan में शामिल, जो एक साल तक ShubhDate की हर रिपोर्ट खोलता है।`,
     reportCta: 'विवाह की तिथियाँ खोजें',
-    matchLine: `कुंडली अभी नहीं मिलाई? पहले <a href="../kundli-milan/">मुफ़्त कुंडली मिलान (36 में से गुण)</a> करें।`,
+    matchLine: `कुंडली अभी नहीं मिलाई? पहले <a href="../kundli-milan/">मुफ़्त कुंडली मिलान (36 में से गुण)</a> करें। नए घर में जा रहे हैं? <a href="../griha-pravesh-muhurat-2027/">गृह प्रवेश मुहूर्त 2027</a> देखें।`,
     faqH: 'सवाल',
     faq: [
       [`${YEAR} में किस महीने में सबसे ज़्यादा विवाह मुहूर्त हैं?`, `${MONTHS.hi[best[0] - 1]} (${count(best[0])} दिन), फिर ${MONTHS.hi[best[1] - 1]} (${count(best[1])} दिन)।`],
@@ -193,7 +193,7 @@ const C: Record<L, any> = {
     reportH: 'છાપી શકાય એવો મુહૂર્ત રિપોર્ટ',
     report: `તારીખો અને સમય મફત છે. પરિવાર અને ગોરમહારાજ માટે એક વૈકલ્પિક <b>મુહૂર્ત રિપોર્ટ</b> છે: છાપી શકાય એવી PDF, જેમાં તમે પસંદ કરેલા ગાળાના સૌથી સારા લગ્નના દિવસ, તમારા શહેરનો સમય, દરેક દિવસ કેમ પસંદ થયો અને શું ટાળ્યું, બધું હોય છે. વેબસાઇટ પર CA$6.99 (Android ઍપમાં સ્થાનિક કિંમત), અથવા Family planમાં સામેલ, જે એક વર્ષ સુધી ShubhDateનો દરેક રિપોર્ટ ખોલે છે.`,
     reportCta: 'લગ્નની તારીખો શોધો',
-    matchLine: `કુંડળી હજુ મેળવી નથી? પહેલાં <a href="../guna-melap/">મફત ગુણ મેળાપ (36માંથી ગુણ)</a> કરો.`,
+    matchLine: `કુંડળી હજુ મેળવી નથી? પહેલાં <a href="../guna-melap/">મફત ગુણ મેળાપ (36માંથી ગુણ)</a> કરો. નવા ઘરમાં જાઓ છો? <a href="../griha-pravesh-muhurat-2027/">ગૃહ પ્રવેશ મુહૂર્ત 2027</a> જુઓ.`,
     faqH: 'પ્રશ્નો',
     faq: [
       [`${YEAR}માં કયા મહિનામાં સૌથી વધુ લગ્ન મુહૂર્ત છે?`, `${MONTHS.gu[best[0] - 1]} (${count(best[0])} દિવસ), પછી ${MONTHS.gu[best[1] - 1]} (${count(best[1])} દિવસ).`],

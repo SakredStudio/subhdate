@@ -77,3 +77,18 @@ describe('L5 muhurta: known-bad and known-good days', () => {
     }
   });
 });
+
+describe('griha pravesh nakshatras', () => {
+  it('Rohini and the three Uttaras (Dhruva) count as griha nakshatras, never "not griha" (Drik 2027: 7 May Rohini, 22 Feb Uttara Phalguni)', () => {
+    const pack = loadPack('griha_pravesh');
+    for (const [date, nak] of [['2027-05-07', 'Rohini'], ['2027-02-22', 'Uttara Phalguni'], ['2027-03-03', 'Uttara Ashadha'], ['2027-06-26', 'Uttara Bhadrapada']] as const) {
+      const r = scoreDay(pack, date, { event: 'griha_pravesh', from: date, to: date, place: DELHI, region: 'north', includeNight: true, windowsPerDay: 6 } as any, null);
+      const ws = r.windows.filter(w => w.nakshatra === nak);
+      expect(ws.length, `${date} ${nak}`).toBeGreaterThan(0);
+      for (const w of ws) {
+        expect(w.reasons.some(x => x.code === 'nakshatra_not_griha')).toBe(false);
+        expect(w.reasons.some(x => x.code === 'nakshatra_dhruva')).toBe(true);
+      }
+    }
+  });
+});
