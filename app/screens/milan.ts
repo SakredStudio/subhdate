@@ -246,7 +246,7 @@ function renderMilanReport(form: MilanForm, r: any, c: MilanCtx) {
   const cover = deck.cover({
     kicker: esc(t('milan.reportTitle')), title: `${fmtPts(r.total)}<span class="rp-muted"> / 36</span>`,
     sub: esc(bandLabel),
-    forLine: `👰 ${moonLine(r.bride)} &nbsp;·&nbsp; 🤵 ${moonLine(r.groom)}`,
+    forLine: `<span class="rp-nb">👰 ${moonLine(r.bride)}</span> · <span class="rp-nb">🤵 ${moonLine(r.groom)}</span>`,
     facts: [
       [t('milan.bride'), esc(fmtDate(form.bride.date))],
       [t('milan.groom'), esc(fmtDate(form.groom.date))],
@@ -267,8 +267,16 @@ function renderMilanReport(form: MilanForm, r: any, c: MilanCtx) {
   };
   const births = deck.slide('rp-s-milan-births', `${slideTitle(t('milan.rp.births'), r.ambiguous ? esc(t('milan.ambiguous')) : undefined)}<div class="rp-cols">${person('bride')}${person('groom')}</div>`);
 
-  // The score at a glance: all eight kootas in one table, then the scale.
-  const rows = r.kootas.map((k: any) => `<tr class="${k.score === 0 ? 'flag' : ''}"><td><b>${esc(k.name)}</b><span class="rp-src">${esc(t('milan.k.' + k.id))}</span></td><td>${esc(k.bride)}</td><td>${esc(k.groom)}</td><td class="num ${k.score === 0 ? 'neg' : ''}">${fmtPts(k.score)} / ${k.max}</td></tr>`).join('');
+  // The match at a glance: the kootas that scored well, and the ones to talk over with the pandit.
+  const bar = (k: any) => `<span class="rp-kbar" aria-hidden="true"><i style="width:${Math.round(k.score / k.max * 100)}%"></i></span>`;
+  const glanceItem = (k: any) => `<b>${esc(k.name)}</b> · ${fmtPts(k.score)} / ${k.max}${bar(k)}<span class="rp-small rp-muted">${esc(t('milan.k.' + k.id))}</span>`;
+  const strong = r.kootas.filter((k: any) => k.score / k.max >= 0.75), weak = r.kootas.filter((k: any) => k.score / k.max < 0.5);
+  const glance = deck.slide('rp-s-milan-glance', `${slideTitle(t('milan.rp.glance'), `${fmtPts(r.total)} / 36 · ${esc(bandLabel)}`)}
+    <div class="rp-cols"><div class="rp-col top">${heading(t('milan.rp.strong'))}${strong.length ? list(strong.map(glanceItem), 'keep') : `<p>${t('milan.rp.noneStrong')}</p>`}</div>
+    <div class="rp-col top">${heading(t('milan.rp.discuss'))}${weak.length ? list(weak.map(glanceItem), 'avoid') : `<p>${t('milan.rp.noneDiscuss')}</p>`}</div></div>`);
+
+  // The score in one table (what each koota reads is on the "explained" slides), then the scale.
+  const rows = r.kootas.map((k: any) => `<tr class="${k.score === 0 ? 'flag' : ''}"><td><b>${esc(k.name)}</b>${bar(k)}</td><td>${esc(k.bride)}</td><td>${esc(k.groom)}</td><td class="num ${k.score === 0 ? 'neg' : ''}">${fmtPts(k.score)} / ${k.max}</td></tr>`).join('');
   const table = deck.slide('rp-s-milan-table', `${slideTitle(t('milan.kootas'), `${fmtPts(r.total)} / 36 · ${esc(bandLabel)}`)}
     <table class="rp-table"><thead><tr><th>${t('milan.rp.koota')}</th><th>${t('milan.bride')}</th><th>${t('milan.groom')}</th><th class="num">${t('milan.rp.points')}</th></tr></thead>
     <tbody>${rows}<tr><td><b>${t('milan.total')}</b></td><td></td><td></td><td class="num"><b>${fmtPts(r.total)} / 36</b></td></tr></tbody></table>
@@ -286,9 +294,10 @@ function renderMilanReport(form: MilanForm, r: any, c: MilanCtx) {
   const notes = deck.slide('rp-s-milan-notes', `${slideTitle(t('milan.notes'))}
     ${r.notes.length ? list(r.notes.map(esc)) : `<p>${t('milan.noNotes')}</p>`}
     <div class="rp-block ruled">${label(t('milan.mangal'))}${kv(`👰 ${t('milan.bride')}`, esc(mangal(r.mangal.bride)))}${kv(`🤵 ${t('milan.groom')}`, esc(mangal(r.mangal.groom)))}<p class="rp-small rp-muted">${esc(r.mangal.note)}</p></div>`);
+  const next = deck.slide('rp-s-milan-next', `${slideTitle(t('milan.rp.next'))}${list([t('milan.rp.next1'), t('milan.rp.next2'), t('milan.rp.next3'), t('milan.rp.next4')])}`);
   const method = deck.slide('rp-s-sources', `${slideTitle(t('milan.rp.method'))}${list([t('milan.method'), t('milan.rp.moon'), t('milan.rp.roles'), t('milan.rp.scale'), t('milan.disclaimer')])}`);
 
-  mountReport(view, reportToolbar({ backHref: '#/milan', back: t('milan.rp.back'), title: t('milan.reportTitle'), download: t('report.download') }), c.lang, `${cover}${births}${table}${detail}${notes}${method}`);
+  mountReport(view, reportToolbar({ backHref: '#/milan', back: t('milan.rp.back'), title: t('milan.reportTitle'), download: t('report.download') }), c.lang, `${cover}${glance}${births}${table}${detail}${notes}${next}${method}`);
   // The report replaces the screen in place, so "back" has no route change to ride on: rebuild the screen.
   view.querySelector('#rp-back')?.addEventListener('click', (e) => { e.preventDefault(); closeReport(); renderMilan(view, c); window.scrollTo(0, 0); });
 }

@@ -20,9 +20,15 @@
 .rp-brand { display: flex; align-items: center; gap: 0.8em; }
 .rp-brand img, .rp-cbrand img { width: 2.1em; height: 2.1em; border-radius: 50%; display: block; flex: none; }
 .rp-sbody { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 1.2em; }
-.rp-sfoot { display: flex; justify-content: space-between; align-items: flex-end; gap: 1.5em; font-size: 0.75em; line-height: 1.35; color: var(--muted); }
+/* Phone: the foot stacks (privacy note, then licence, then slide number), so no line is squeezed to a word or two and
+   nothing runs past the card's edge. Wide slides put the three on one line (see the container rule below). */
+.rp-sfoot { display: flex; flex-direction: column; align-items: flex-start; gap: 0.35em; font-size: 0.75em; line-height: 1.35; color: var(--muted); border-top: 1px solid var(--hair); padding-top: 0.7em; }
+.rp-sfoot > span { min-width: 0; max-width: 100%; }
 .rp-num { flex: none; letter-spacing: 0.2em; }
-.rp-lic { flex: none; letter-spacing: 0.06em; white-space: nowrap; }
+.rp-lic { letter-spacing: 0.06em; }
+/* a phone never scrolls sideways inside a report: long words break, wide pieces shrink */
+.report { max-width: 100%; overflow-x: clip; }
+.rp-slide { min-width: 0; max-width: 100%; }
 .rp-num::before { content: counter(rp-slide, decimal-leading-zero); }
 
 /* ---------- type ---------- */
@@ -140,6 +146,9 @@
   .rp-slide { --u: calc(100cqw / 1123); font-size: calc(var(--u) * 16); height: calc(var(--u) * 793); padding: 1.375em; border: 0; border-radius: 0.4em; overflow: hidden; }
   .rp-frame { border: 1px solid var(--line); padding: 1.6em 2.6em 1.35em; gap: 1.25em; }
   .rp-shead { flex-wrap: nowrap; border-bottom: 0; padding-bottom: 0; letter-spacing: 0.22em; }
+  .rp-sfoot { flex-direction: row; justify-content: space-between; align-items: flex-end; gap: 1.5em; border-top: 0; padding-top: 0; }
+  .rp-sfoot > span:first-child { flex: 1 1 auto; }
+  .rp-lic { flex: none; white-space: nowrap; }
   .rp-sbody { font-size: calc(1em * var(--fit, 1)); overflow: hidden; gap: 1.35em; }
   /* nothing in a slide body may squeeze: content that is too tall must overflow, so the fit pass can see it and step the type down */
   .rp-sbody > * { flex-shrink: 0; }
@@ -221,3 +230,9 @@ body[data-report] .view { max-width: 1180px; }
   .rp-slide:last-child { break-after: auto; }
   .rp-slide a { text-decoration: none; }
 }
+
+/* ---------- Guna Milan: a koota's score as a thin bar (glance slide and the 8-kootas table) ---------- */
+.rp-kbar { display: block; height: 0.32em; margin: 0.3em 0 0.15em; background: var(--hair); border-radius: 99px; overflow: hidden; max-width: 14em; }
+.rp-kbar i { display: block; height: 100%; background: var(--gold); border-radius: 99px; }
+.rp-list li > span > .rp-small { display: block; }
+.rp-nb { display: inline-block; }
