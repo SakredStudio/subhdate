@@ -7,6 +7,7 @@ import { getDeviceId, loadEntitlement } from '../entitlement.ts';
 import { openManageSubscriptions } from '../billing.ts';
 import type { WebShop } from '../webpay.ts';
 import { fillBuySlot, buyLoadingHtml, type PayErr } from './buy-slot.ts';
+import NAK_READ from '../../i18n/nakshatra-readings.json' with { type: 'json' };
 import { loadReportFonts, reportDeck, reportToolbar, mountReport, closeReport, slideTitle, label, heading, kv, list, chunk, licenceRef } from './report-shell.ts';
 
 export interface MilanCity { name: string; lat: number; lon: number; tz: string; region?: string }
@@ -267,6 +268,14 @@ function renderMilanReport(form: MilanForm, r: any, c: MilanCtx) {
   };
   const births = deck.slide('rp-s-milan-births', `${slideTitle(t('milan.rp.births'), r.ambiguous ? esc(t('milan.ambiguous')) : undefined)}<div class="rp-cols">${person('bride')}${person('groom')}</div>`);
 
+  // Each janma nakshatra in a few traditional lines: symbol and deity, nature, and how it shows in a partnership.
+  const reading = (n: number): string[] => ((NAK_READ as any)[c.lang] ?? NAK_READ.en)[n - 1] ?? NAK_READ.en[n - 1];
+  const naksCol = (s: 'bride' | 'groom') => { const [sym, nature, partner] = reading(r[s].nakshatra);
+    return `<div class="rp-col top">${heading(`${s === 'bride' ? '👰' : '🤵'} ${t('milan.' + s)} · ${esc(r[s].nakshatraLabel)}`)}
+      <p class="rp-small rp-muted">${esc(sym)}</p><p>${esc(nature)}</p>
+      <div class="rp-block ruled">${label(t('milan.rp.inPartnership'))}<p>${esc(partner)}</p></div></div>`; };
+  const naks = deck.slide('rp-s-milan-naks', `${slideTitle(t('milan.rp.naks'), esc(t('milan.rp.naksIntro')))}<div class="rp-cols">${naksCol('bride')}${naksCol('groom')}</div>`);
+
   // The match at a glance: the kootas that scored well, and the ones to talk over with the pandit.
   const bar = (k: any) => `<span class="rp-kbar" aria-hidden="true"><i style="width:${Math.round(k.score / k.max * 100)}%"></i></span>`;
   const glanceItem = (k: any) => `<b>${esc(k.name)}</b> · ${fmtPts(k.score)} / ${k.max}${bar(k)}<span class="rp-small rp-muted">${esc(t('milan.k.' + k.id))}</span>`;
@@ -297,7 +306,7 @@ function renderMilanReport(form: MilanForm, r: any, c: MilanCtx) {
   const next = deck.slide('rp-s-milan-next', `${slideTitle(t('milan.rp.next'))}${list([t('milan.rp.next1'), t('milan.rp.next2'), t('milan.rp.next3'), t('milan.rp.next4')])}`);
   const method = deck.slide('rp-s-sources', `${slideTitle(t('milan.rp.method'))}${list([t('milan.method'), t('milan.rp.moon'), t('milan.rp.roles'), t('milan.rp.scale'), t('milan.disclaimer')])}`);
 
-  mountReport(view, reportToolbar({ backHref: '#/milan', back: t('milan.rp.back'), title: t('milan.reportTitle'), download: t('report.download') }), c.lang, `${cover}${glance}${births}${table}${detail}${notes}${next}${method}`);
+  mountReport(view, reportToolbar({ backHref: '#/milan', back: t('milan.rp.back'), title: t('milan.reportTitle'), download: t('report.download') }), c.lang, `${cover}${glance}${births}${naks}${table}${detail}${notes}${next}${method}`);
   // The report replaces the screen in place, so "back" has no route change to ride on: rebuild the screen.
   view.querySelector('#rp-back')?.addEventListener('click', (e) => { e.preventDefault(); closeReport(); renderMilan(view, c); window.scrollTo(0, 0); });
 }
