@@ -11,7 +11,7 @@ function shouldCacheShell(pathname, scopePath, res) {
   return isAppShell(pathname, scopePath) && !!res && res.ok === true && res.redirected !== true;
 }
 /* SHELL-RULES-END */
-const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/mark-84.png', './hero.webp', './report-lotus.webp', './privacy.html', './refunds.html', './pulse.js'];
+const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/mark-84.png', './hero.webp', './report-lotus.webp', './privacy.html', './refunds.html', './pulse.js', './ios-hint.js'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL).catch(() => null)).then(() => self.skipWaiting()));
 });
