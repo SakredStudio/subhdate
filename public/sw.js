@@ -1,6 +1,6 @@
 /* ShubhDate service worker: offline shell. Precaches the entry, then caches every same-origin asset on first
    use (hashed Vite assets are immutable). Network-first for navigation so updates land on the next visit. */
-const VERSION = 'shubhdate-v26';
+const VERSION = 'shubhdate-v27';
 /* SHELL-RULES-START (engine/test/sw-shell.test.ts evaluates these two functions) */
 /** Is this navigation for the app itself: the app root, or its index.html? `scopePath` is the service worker's scope path ('/'). */
 function isAppShell(pathname, scopePath) {
