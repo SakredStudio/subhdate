@@ -29,13 +29,14 @@ describe('service worker: what may replace the cached app shell', () => {
     expect(shouldCacheShell('/', '/', { ok: true, redirected: true })).toBe(false);   // e.g. a captive portal or a host redirect
     expect(shouldCacheShell('/', '/', null)).toBe(false);
   });
-  it('the fetch handler uses the rule, and the cache version is v24 with the matching ?v= stamp', () => {
-    expect(sw).toContain("const VERSION = 'shubhdate-v26'");
+  it('the fetch handler uses the rule, and the cache version and the ?v= stamps match what ships', () => {
+    expect(sw).toContain("const VERSION = 'shubhdate-v27'");
     expect(sw).toMatch(/if \(shouldCacheShell\(url\.pathname, scopePath, res\)\) \{[^}]*c\.put\('\.\/index\.html'/);
     expect(sw.match(/c\.put\('\.\/index\.html'/g)).toHaveLength(1); // the only place the shell is written
     const html = readFileSync(new URL('../../app/index.html', import.meta.url), 'utf8');
     expect(html).toContain('pulse.js?v=24');
-    expect(html).not.toMatch(/\?v=(?!24)\d+/);
+    expect(html).toContain('ios-hint.js?v=27'); // changed in v27, so its stamp moved with the cache version
+    expect(html).not.toMatch(/\?v=(?!24\b|27\b)\d+/);
   });
 });
 
