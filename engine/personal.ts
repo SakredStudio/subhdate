@@ -4,7 +4,7 @@
 // Unknown birth time: docs/ENGINE-DESIGN.md §6 — show both candidates, never guess.
 
 import type { Place } from './astro.ts';
-import { moonSidereal } from './astro.ts';
+import { moonSidereal, searchIncreasingAngle } from './astro.ts';
 import { localMidnightUtc, localTimeUtc, parseIsoDate, addMinutes, addDays } from './time.ts';
 import { NAKSHATRA_NAMES, RASHI_NAMES } from './names.ts';
 import type { PanchangDay } from './panchanga.ts';
@@ -84,7 +84,34 @@ export interface PersonalBala {
   /** per candidate janma, the bala for the nakshatra/rashi holding at sunrise and for each nakshatra span of the day */
   atSunrise: { janma: Janma; tara: TaraBala; chandra: ChandraBala }[];
   spans: { nakshatra: number; start: Date; end: Date; tara: TaraBala[] }[];
+  /** each Moon sign the day passes through (sunrise to next sunrise), with the chandra bala per candidate janma.
+   *  The Moon changes sign about every 2¼ days, often in daytime, so Chandrashtama and Chandra bala are judged per
+   *  moment from this list, not once at sunrise (review 2026-12-12 R4). `start` of the first span is sunrise. */
+  rashis: { rashi: number; start: Date; end: Date; chandra: ChandraBala[] }[];
   confidence: 'high' | 'medium' | 'low';
+}
+
+/** The Moon's sidereal signs between `from` and `to`, each with the instant it ends (the next ingress). */
+export function moonRashiSpans(from: Date, to: Date): { rashi: number; start: Date; end: Date }[] {
+  const out: { rashi: number; start: Date; end: Date }[] = [];
+  let cursor = from;
+  let r0 = Math.min(11, Math.floor(moonSidereal(from) / 30)); // 0-based
+  for (let guard = 0; guard < 4; guard++) {
+    // the Moon needs at least ~1.8 days to cross a sign; 2.6 days always finds the next ingress
+    const end = searchIncreasingAngle(moonSidereal, ((r0 + 1) % 12) * 30, cursor, 2.6) ?? addDays(cursor, 2.6);
+    out.push({ rashi: r0 + 1, start: cursor, end });
+    if (end.getTime() >= to.getTime()) break;
+    cursor = end; r0 = (r0 + 1) % 12;
+  }
+  return out;
+}
+
+/** The chandra bala of the first (primary) candidate at instant `t`, from `rashis` (null when there is none). */
+export function chandraAt(pers: PersonalBala, t: Date): ChandraBala | null {
+  const list = pers.rashis;
+  if (!list.length) return null;
+  const span = list.find(s => t.getTime() < s.end.getTime()) ?? list[list.length - 1];
+  return span.chandra[0] ?? null;
 }
 
 /** L4 for a day and a birth. */
@@ -92,5 +119,6 @@ export function personal(day: PanchangDay, birth: Birth, precomputedJanma?: Janm
   const j = precomputedJanma ?? janma(birth);
   const atSunrise = j.candidates.map(c => ({ janma: c, tara: taraBala(c.nakshatra, day.nakshatra[0].num), chandra: chandraBala(c.rashi, day.moonRashi.index) }));
   const spans = day.nakshatra.map(n => ({ nakshatra: n.num, start: n.start, end: n.end, tara: j.candidates.map(c => taraBala(c.nakshatra, n.num)) }));
-  return { janma: j, atSunrise, spans, confidence: j.birthTimeKnown ? 'high' : j.ambiguous ? 'low' : 'medium' };
+  const rashis = moonRashiSpans(day.sunrise, day.nextSunrise).map(s => ({ ...s, chandra: j.candidates.map(c => chandraBala(c.rashi, s.rashi)) }));
+  return { janma: j, atSunrise, spans, rashis, confidence: j.birthTimeKnown ? 'high' : j.ambiguous ? 'low' : 'medium' };
 }

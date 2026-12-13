@@ -49,3 +49,29 @@ export function nearestCity(lat: number, lon: number): City {
   const near = CITIES.filter(c => dist(c) <= Math.max(bd, 0) + 0.09 * 0.09);
   return near.reduce((a, b) => ((b.pop ?? 0) > (a.pop ?? 0) ? b : a), best);
 }
+
+/** "Use my location": the nearest listed city with that city's OWN coordinates, never the phone's position, so the
+ *  app keeps and sends only city-level location (review 2026-12-12 R6; privacy.html). The phone's time zone is kept
+ *  when it reports one, as before. */
+export function cityAtPosition(lat: number, lon: number, deviceTz?: string | null): City {
+  const near = nearestCity(lat, lon);
+  return { ...near, tz: normTz(deviceTz || near.tz) };
+}
+
+/** Before 13 Dec 2026 "Use my location" saved the GPS fix under the nearest city's name. Such a saved city (same name
+ *  and region as a listed city, within 0.5°, different coordinates) gets the listed city's coordinates back; any
+ *  other city is returned unchanged (same object). */
+export function snapToListedCity<T extends City>(c: T): T {
+  if (!c || typeof c.lat !== 'number' || typeof c.lon !== 'number') return c;
+  let best: City | null = null, bd = Infinity;
+  for (const x of CITIES) {
+    if (x.name !== c.name || x.region !== c.region) continue;
+    const d = (x.lat - c.lat) ** 2 + (x.lon - c.lon) ** 2;
+    if (d < bd) { bd = d; best = x; }
+  }
+  if (!best || bd === 0 || bd > 0.5 * 0.5) return c;
+  return { ...c, lat: best.lat, lon: best.lon };
+}
+
+/** Coordinates as they may leave the device: rounded to 0.1° (about 11 km), city level. */
+export const coarseCoord = (x: number): number => Math.round(x * 10) / 10;

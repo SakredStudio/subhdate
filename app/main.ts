@@ -1,6 +1,6 @@
 // ShubhDate app shell: hash router, settings, screens. Vanilla ES modules; engine runs in a Web Worker.
 import UI from '../i18n/ui.json' with { type: 'json' };
-import { CITIES, searchCities, nearestCity, normTz, type City } from './cities.ts';
+import { CITIES, searchCities, cityAtPosition, snapToListedCity, normTz, type City } from './cities.ts';
 import { call, dayCached, abandonPending } from './engine-client.ts';
 import { db, type SavedItem } from './db.ts';
 import { aboutHtml, privacyHtml } from './screens/about.ts';
@@ -32,9 +32,14 @@ function loadSettings(): Settings {
     const s = JSON.parse(localStorage.getItem('shubhdate.settings') || 'null');
     if (s && s.city) {
       // 'Asia/Calcutta' (the zone's old name, still reported by some phones) must read as India everywhere below.
-      s.city = { ...s.city, tz: normTz(s.city.tz) };
+      // A home city saved from a GPS fix before 13 Dec 2026 gets its listed city's coordinates (review R6), saved at once
+      // so the position is not kept on the device either.
+      const gps = s.city;
+      s.city = snapToListedCity({ ...s.city, tz: normTz(s.city.tz) });
       if (s.birth?.city) s.birth = { ...s.birth, city: { ...s.birth.city, tz: normTz(s.birth.city.tz) } };
-      return { ...defaults(), ...s };
+      const out = { ...defaults(), ...s };
+      if (s.city.lat !== gps.lat || s.city.lon !== gps.lon) localStorage.setItem('shubhdate.settings', JSON.stringify(out));
+      return out;
     }
   } catch { /* ignore */ }
   return defaults();
@@ -191,7 +196,8 @@ function cityPicker(onPick: (c: City) => void) {
     render(); q.focus();
     root.querySelector('#city-locate')!.addEventListener('click', () => {
       if (!navigator.geolocation) return toast('No geolocation');
-      navigator.geolocation.getCurrentPosition(pos => { const near = nearestCity(pos.coords.latitude, pos.coords.longitude); const c: City = { ...near, name: near.name, lat: pos.coords.latitude, lon: pos.coords.longitude, tz: normTz(Intl.DateTimeFormat().resolvedOptions().timeZone || near.tz) }; pick(c); }, () => toast('Location unavailable'));
+      // the nearest listed city with its own coordinates: the phone's position is not kept or sent (privacy.html)
+      navigator.geolocation.getCurrentPosition(pos => { pick(cityAtPosition(pos.coords.latitude, pos.coords.longitude, Intl.DateTimeFormat().resolvedOptions().timeZone)); }, () => toast('Location unavailable'));
     });
   });
 }

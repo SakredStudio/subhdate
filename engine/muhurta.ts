@@ -6,7 +6,7 @@ import type { Place, SunriseConvention } from './astro.ts';
 import { panchang, spanAt, type PanchangDay, type Region } from './panchanga.ts';
 import { kala, windowAt, type KalaTable } from './kala.ts';
 import { dayFlags, flagsAt, type Flag } from './flags.ts';
-import { personal, janma, type Birth, type PersonalBala } from './personal.ts';
+import { personal, janma, chandraAt, type Birth, type PersonalBala } from './personal.ts';
 import { isoDate, addDays, parseIsoDate, localMidnightUtc } from './time.ts';
 import { MASA_NAMES, VARA_SHORT } from './names.ts';
 import VIVAHA from './rules/vivaha.json' with { type: 'json' };
@@ -146,10 +146,21 @@ export function scoreDay(pack: Pack, date: string, req: MuhurtaRequest, pers?: P
   // in family mode, strong soft penalties become hard
   const familyHard = strict === 'family' ? pack.soft.filter(r => (r.w ?? 0) <= -20) : [];
 
-  const slots: { start: Date; end: Date; score: number; reasons: Reason[]; rejected: Reason[]; chog?: string; hora?: string; nak: string; tithi: string }[] = [];
+  const slots: { start: Date; end: Date; score: number; reasons: Reason[]; rejected: Reason[]; chog?: string; hora?: string; nak: string; tithi: string; chandraKey: string; piece: boolean }[] = [];
   const dayRejectCounts = new Map<string, Reason>();
+  // Slot edges. With birth details a slot is also cut where the Moon changes sign, so Chandrashtama (a hard block) and
+  // Chandra bala hold for the whole of each piece (review 2026-12-12 R4). Without birth details nothing changes.
+  const ingresses = pers ? pers.rashis.slice(0, -1).map(s => s.end.getTime()).filter(x => x > p.sunrise.getTime() && x < dayEnd.getTime()) : [];
+  const bounds: [number, number, boolean][] = [];
   for (let t = p.sunrise.getTime(); t < dayEnd.getTime(); t += slotMin * 60000) {
-    const start = new Date(t); const end = new Date(Math.min(t + slotMin * 60000, dayEnd.getTime()));
+    const e = Math.min(t + slotMin * 60000, dayEnd.getTime());
+    const cuts = ingresses.filter(x => x > t && x < e);
+    if (!cuts.length) { bounds.push([t, e, false]); continue; }
+    const edges = [t, ...cuts, e];
+    for (let i = 0; i < edges.length - 1; i++) bounds.push([edges[i], edges[i + 1], true]);
+  }
+  for (const [t0, t1, piece] of bounds) {
+    const start = new Date(t0); const end = new Date(t1);
     const mid = new Date((start.getTime() + end.getTime()) / 2);
     const nak = spanAt(p.nakshatra, mid); const ti = spanAt(p.tithi, mid);
     const active = flagsAt(flags, mid);
@@ -162,13 +173,12 @@ export function scoreDay(pack: Pack, date: string, req: MuhurtaRequest, pers?: P
       masa: p.masa.amanta.name, ayana: p.ayana, choghadiya: chog?.name, hora: hr?.lord,
     };
     if (pers) {
-      const prim = pers.janma.primary;
       const taraForNak = pers.spans.find(s => s.nakshatra === nak.num)?.tara[0] ?? null;
       ctx.tara = taraForNak ? taraForNak.tara : null;
-      const cb = pers.atSunrise[0]?.chandra;
+      // the Moon's sign at this slot (slots never straddle an ingress, see above), not at sunrise
+      const cb = chandraAt(pers, mid);
       ctx.chandra = cb ? cb.quality : null;
       ctx.chandrashtama = cb ? cb.chandrashtama : null;
-      void prim;
     }
     const base = { nakshatra: nak.name, tithi: ti.name, vara: p.vara.short, masa: p.masa.amanta.name, choghadiya: chog?.name ?? null, hora: hr?.lord ?? null };
     const paramsFor = (when: string) => { const fl = active.find(f => when.includes(f.id)); return { ...base, ...(fl?.params ?? {}) }; };
@@ -186,19 +196,28 @@ export function scoreDay(pack: Pack, date: string, req: MuhurtaRequest, pers?: P
       }
     }
     score = rejected.length ? 0 : Math.round(50 + 50 * Math.tanh(score / 60));
-    slots.push({ start, end, score, reasons, rejected, chog: chog?.name, hora: hr?.lord, nak: nak.name, tithi: `${ti.paksha} ${ti.name}` });
+    slots.push({ start, end, score, reasons, rejected, chog: chog?.name, hora: hr?.lord, nak: nak.name, tithi: `${ti.paksha} ${ti.name}`, chandraKey: `${ctx.chandra ?? ''}`, piece });
   }
   // merge adjacent accepted slots with the same score and reason codes
+  // (the key carries the chandra bala too, so a window labelled "chandra good" is good for all of it)
   const windows: MuhurtaWindow[] = [];
+  const pieceOnly = new Set<MuhurtaWindow>();
   for (const s of slots) {
     if (s.rejected.length) continue;
-    const key = String(s.score);
+    const key = `${s.score}|${s.chandraKey}`;
     const last = windows[windows.length - 1];
-    if (last && (last as any)._key === key && last.end.getTime() === s.start.getTime()) { last.end = s.end; continue; }
+    if (last && (last as any)._key === key && last.end.getTime() === s.start.getTime()) { last.end = s.end; if (!s.piece) pieceOnly.delete(last); continue; }
     const w: MuhurtaWindow & { _key?: string } = { date, start: s.start, end: s.end, score: s.score, reasons: s.reasons, choghadiya: s.chog, hora: s.hora, nakshatra: s.nak, tithi: s.tithi, _key: key };
     windows.push(w);
+    if (s.piece) pieceOnly.add(w);
   }
   for (const w of windows) delete (w as any)._key;
+  // a sliver left over from cutting a slot at a Moon-sign change, shorter than half a slot and not joined to a
+  // neighbour, is not offered as a window of its own
+  for (let i = windows.length - 1; i >= 0; i--) {
+    const w = windows[i];
+    if (pieceOnly.has(w) && w.end.getTime() - w.start.getTime() < (slotMin * 60000) / 2) windows.splice(i, 1);
+  }
   windows.sort((a, b) => b.score - a.score || a.start.getTime() - b.start.getTime());
   const top = windows.slice(0, req.windowsPerDay ?? 3).sort((a, b) => a.start.getTime() - b.start.getTime());
   // day-level reasons: the rules that held at sunrise (nakshatra, tithi, vara, masa, calendar flags)

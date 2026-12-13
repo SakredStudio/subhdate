@@ -33,7 +33,7 @@
 <main>
   <a class="brand" href="./"><img src="icons/mark-84.png" alt=""><span>ShubhDate</span></a>
   <h1>Privacy policy</h1>
-  <p class="muted small">ShubhDate by Sakred Studio (17899181 Canada Inc.), Toronto. Effective 2026-11-26. Applies to the web app at shubhdate.sakredstudio.ca (formerly sakredstudio.github.io/subhdate) and the Android app (package com.sakredstudio.shubhdate), which is the same web app in a Trusted Web Activity.</p>
+  <p class="muted small">ShubhDate by Sakred Studio (17899181 Canada Inc.), Toronto. Effective 2026-12-13. Applies to the web app at shubhdate.sakredstudio.ca (formerly sakredstudio.github.io/subhdate) and the Android app (package com.sakredstudio.shubhdate), which is the same web app in a Trusted Web Activity.</p>
 
   <div class="card">
     <h2>The short version</h2>
@@ -51,7 +51,7 @@
     <ul>
       <li><b>Birth details</b> are used only to compute your janma nakshatra, Tara bala and Chandra bala on this device. Clear them any time in Settings.</li>
       <li><b>Saved dates</b>, names typed on a report cover, and computed days are cached in this browser's IndexedDB and local storage so the app works offline.</li>
-      <li><b>Location</b> is used only if you tap "Use my location", only to pick the nearest city, and is not stored beyond the chosen coordinates.</li>
+      <li><b>Location</b> is read only if you tap "Use my location", once, to pick the nearest city in the app's own city list. The app keeps that city's coordinates, not your position, and your position is never sent anywhere.</li>
       <li><b>Sharing</b> a muhurta or a report uses your device's share sheet or WhatsApp; the text is composed on your device.</li>
       <li><b>Printing</b> a Muhurta Report uses your device's print dialog ("Save as PDF"); the PDF is made on your device.</li>
     </ul>
@@ -64,14 +64,15 @@
 
   <div class="card">
     <h2>Festival and vrat reminders (optional; off by default)</h2>
-    <p>If you turn on reminders in Settings, your device subscribes to Web Push and the app sends the following to the ShubhDate reminder server (a Cloudflare Worker) so that it can compute and send your reminders:</p>
+    <p>Reminders are a switch in Settings, off until you turn it on. When you turn it on, your browser asks for permission to show notifications, your device subscribes to Web Push, and the app sends the following to the ShubhDate reminder server (a Cloudflare Worker run by Sakred Studio), which keeps it so that it can work out your festival dates and send you a notification the day before each festival and Ekadashi:</p>
     <table>
       <tr><th>Data</th><th>Why</th><th>Kept</th></tr>
-      <tr><td>Push subscription endpoint and keys (an anonymous device identifier issued by your browser)</td><td>To deliver the notification to this device</td><td>Until you turn reminders off or the subscription expires</td></tr>
-      <tr><td>City coordinates and time zone of your chosen home city (not GPS)</td><td>Festival dates depend on local sunrise</td><td>Same</td></tr>
-      <tr><td>Language, region preset and the reminder topics you chose</td><td>To write the reminder in your language and tradition</td><td>Same</td></tr>
+      <tr><td>Push subscription endpoint and keys (an anonymous identifier issued by your browser for this device)</td><td>To deliver the notification to this device</td><td>Until you turn reminders off, use "Delete my data", or the subscription stops working</td></tr>
+      <tr><td>Your home city's coordinates, rounded to 0.1° (about 11 km), and its time zone. If you picked the city with "Use my location", these are the city's coordinates from the app's list, not your position</td><td>Festival dates depend on local sunrise</td><td>Same</td></tr>
+      <tr><td>Language, region preset and reminder topics</td><td>To write the reminder in your language and tradition</td><td>Same</td></tr>
+      <tr><td>Which reminders were already sent to this subscription, and when</td><td>So the same reminder is never sent twice</td><td>Same</td></tr>
     </table>
-    <p class="small muted">Birth details are never sent, even with reminders on. Turning the toggle off deletes the subscription from the server. No reminder feature is active until the server exists; the toggle is hidden until then.</p>
+    <p class="small muted">Birth details are never sent, even with reminders on. The notification itself is delivered, encrypted, through your browser's push service (for Chrome and Android, Google's). To stop reminders, turn the switch off in Settings (this deletes the subscription and the list of sent reminders from the server at once), or use "Delete my data" in Settings. Blocking notifications for this site in your browser, clearing site data or uninstalling the app also stops them; the server then deletes the subscription and its list of sent reminders the next time it tries to send.</p>
   </div>
 
   <div class="card">

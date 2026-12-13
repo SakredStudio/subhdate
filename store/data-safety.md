@@ -5,8 +5,10 @@ open, install, error and `muhurat_search`; the counter adds the UTC day and the 
 no device ID stored). So both versions below now answer "Yes, collected" with the three Analytics rows.
 **Done in Play Console 2026-11-26 (sent for review): the three Analytics rows, plus the purchase row from (b): Device or other IDs = collected, optional, not shared, not ephemeral, App functionality (the anonymous device UUID sent with a Play purchase to issue the entitlement). Reminder rows of (b) are NOT declared yet: add them with the release that turns reminders on.**
 
+**13 Dec 2026 (review 2026-12-12 R1/R6): reminders ARE on in the shipped build (real VAPID key and Worker URL in `app/config.ts`, so Settings shows the switch). Declare the reminder rows of (b) now (steps for Soul in `REVIEW-2026-12-12.md` section E, "What changed (13 Dec)"). From this release "Use my location" keeps the nearest listed city's own coordinates, reminders send coordinates rounded to 0.1°, and the Worker stores 0.1°: city level, approximate location by Play's definition (an area of at least 3 km²).**
+
 Two versions of the Data safety form: **(a)** the v1.0 build as shipped (anonymous counts only), and **(b)** the same
-form after festival reminders are switched on (needs the Worker + VAPID keys; the toggle is hidden until then) and
+form after festival reminders are switched on (needs the Worker + VAPID keys; both are live, so the Settings switch shows) and
 after Play Billing products exist. Submit (a) now; re-submit as (b) with the release that enables reminders.
 Keep the app consistent with this file: it is the truth table (see also `docs/WORKER.md` and `privacy.html`).
 
@@ -34,8 +36,8 @@ What is and is not collected in (a):
 - Birth date, time and place (personal info) are entered optionally and stored only in the browser's local storage on
   the device; they are processed on the device (Tara bala / Chandra bala) and never transmitted. Play's definition of
   "collected" is "transmitted off the device"; on-device-only processing is explicitly out of scope.
-- "Use my location" (optional) reads the device location once to pick the nearest city; it is not stored beyond the
-  chosen coordinates and never transmitted.
+- "Use my location" (optional) reads the device location once to pick the nearest city in the app's own list; the app
+  keeps that city's coordinates, not the position, and never transmits the position.
 - The Muhurta Report is rendered and printed on the device; names typed on the cover stay in local storage.
 
 ## (b) Data safety once reminders and Play Billing are live
@@ -45,7 +47,7 @@ What is and is not collected in (a):
 | Data type (Play category) | Collected | Shared | Optional | Purpose | Ephemeral | Deletable |
 |---|---|---|---|---|---|---|
 | Device or other IDs → the Web Push endpoint and keys (browser-issued, anonymous) | Yes | No | Yes (only if the user turns reminders on) | App functionality (delivering reminders) | No (stored until the user turns reminders off) | Yes: the Settings toggle deletes it from the server |
-| Location → Approximate location (home-city coordinates rounded to 0.01°, with time zone; not GPS) | Yes | No | Yes | App functionality (festival dates depend on local sunrise) | No | Yes (same toggle) |
+| Location → Approximate location (home-city coordinates rounded to 0.1°, about 11 km, with time zone; a listed city's coordinates, never the device position) | Yes | No | Yes | App functionality (festival dates depend on local sunrise) | No | Yes (same toggle) |
 | App activity → App interactions (counts of opens and muhurat searches) | Yes | No | No (required) | Analytics | No | Not tied to a person: daily totals only, nothing to delete per user |
 | App info and performance → Diagnostics (a count of errors, one per page load) | Yes | No | No (required) | Analytics | No | Not tied to a person |
 | Location → Approximate location (country only, read by the counter from the request; no coordinates) | Yes | No | No (required) | Analytics | No | Not tied to a person |

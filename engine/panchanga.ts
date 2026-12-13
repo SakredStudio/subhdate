@@ -34,6 +34,8 @@ export interface Span {
   atSunrise: boolean;
 }
 export interface TithiSpan extends Span { paksha: 'Shukla' | 'Krishna'; group: ReturnType<typeof tithiGroup>; kshaya?: boolean; vriddhi?: boolean; }
+/** `pada` is the pada at sunrise for the sunrise span and 1 (its starting pada) for later spans; it is NOT the pada
+ *  at any other moment: use `limbsAt(t).pada` for that. */
 export interface NakshatraSpan extends Span { pada: number; lord: string; }
 export interface KaranaSpan extends Span { slot: number; }
 
@@ -148,9 +150,12 @@ export function purnimantaMonth(t: Date, am: MasaInfo, paksha: 'Shukla' | 'Krish
 
 function samvatsara(gregYear: number, gregMonth: number, amantaIndex: number) {
   const early = gregMonth <= 4; // Jan..Apr
-  // Chaitradi (Vikram north, Shaka): year rolls at Chaitra Shukla 1
-  const chaitradiBase = amantaIndex >= 10 && early ? gregYear - 1 : gregYear;
-  // Kartikadi (Gujarati Vikram): year rolls at Kartika Shukla 1 (day after Diwali)
+  // amantaIndex is 1-based: Chaitra 1 .. Kartika 8, Margashirsha 9, Pausha 10, Magha 11, Phalguna 12.
+  // Chaitradi (Vikram north, Shaka): year rolls at Chaitra Shukla 1, so a month from Margashirsha to Phalguna seen in
+  // Jan..Apr still belongs to the previous year (Margashirsha often runs into early January; review 2026-12-12 R3).
+  const chaitradiBase = amantaIndex >= 9 && early ? gregYear - 1 : gregYear;
+  // Kartikadi (Gujarati Vikram): year rolls at Kartika Shukla 1 (day after Diwali); Kartika = 8, so Jan..Apr is always
+  // in the year that began the previous autumn
   const kartikadiBase = amantaIndex >= 8 ? (early ? gregYear - 1 : gregYear) : gregYear - 1;
   const vikram = chaitradiBase + 57;
   const vikramGujarati = kartikadiBase + 57;

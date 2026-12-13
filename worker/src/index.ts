@@ -263,7 +263,9 @@ async function subscribe(req: Request, env: Env): Promise<Response> {
   const id = existing?.id ?? crypto.randomUUID();
   await env.DB.prepare(`INSERT INTO push_subscriptions (id, endpoint, p256dh, auth, tz, lat, lon, lang, region, topics, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(endpoint) DO UPDATE SET p256dh = excluded.p256dh, auth = excluded.auth, tz = excluded.tz, lat = excluded.lat, lon = excluded.lon, lang = excluded.lang, region = excluded.region, topics = excluded.topics`)
-    .bind(id, s.endpoint, s.keys.p256dh, s.keys.auth, b.tz, Math.round(lat * 100) / 100, Math.round(lon * 100) / 100, lang, region, topics, nowS()).run();
+    // city level only: 0.1° (about 11 km), whatever the client sent (apps before 13 Dec 2026 could send a GPS fix;
+    // review 2026-12-12 R6). Festival dates depend on sunrise, which moves well under a minute across 0.1°.
+    .bind(id, s.endpoint, s.keys.p256dh, s.keys.auth, b.tz, Math.round(lat * 10) / 10, Math.round(lon * 10) / 10, lang, region, topics, nowS()).run();
   return json({ id }, 200, cors(env));
 }
 async function unsubscribe(req: Request, env: Env): Promise<Response> {
@@ -304,7 +306,8 @@ export async function runReminders(env: Env): Promise<{ checked: number; due: nu
       const name = f.names[s.lang] ?? f.names.en;
       const r = await sendPush(env, s, { title: name, body: `Tomorrow (${f.date}) at your city.`, url: `#/festivals`, tag: key });
       if (r === 'sent') { sent++; await env.DB.prepare('INSERT OR IGNORE INTO reminders_sent (sub_id, key, sent_at) VALUES (?, ?, ?)').bind(s.id, key, nowS()).run(); }
-      if (r === 'gone') { await env.DB.prepare('DELETE FROM push_subscriptions WHERE id = ?').bind(s.id).run(); break; }
+      // the browser dropped the subscription: delete it and its sent list, as turning reminders off does (privacy.html)
+      if (r === 'gone') { await env.DB.batch([env.DB.prepare('DELETE FROM reminders_sent WHERE sub_id = ?').bind(s.id), env.DB.prepare('DELETE FROM push_subscriptions WHERE id = ?').bind(s.id)]); break; }
     }
   }
   return { checked: subs.length, due, sent };

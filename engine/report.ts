@@ -81,8 +81,12 @@ function ruleRow(r: Reason, lang: Lang, ctx: Record<string, any>): ReportRule {
 }
 
 function limbsAt(p: PanchangDay, at: Date): ReportLimb[] {
-  const ti = spanAt(p.tithi, at), na = spanAt(p.nakshatra, at), yo = spanAt(p.yoga, at), ka = spanAt(p.karana, at);
-  const moonR = Math.floor(moonSidereal(at) / 30), sunR = Math.floor(sunSidereal(at) / 30);
+  const ti = spanAt(p.tithi, at), yo = spanAt(p.yoga, at), ka = spanAt(p.karana, at);
+  const ml = moonSidereal(at);
+  const moonR = Math.floor(ml / 30), sunR = Math.floor(sunSidereal(at) / 30);
+  // nakshatra and pada at this moment, from the Moon itself: a PanchangDay span keeps its sunrise pada (or pada 1 for a
+  // later span), which is wrong for most moments of the day (review 2026-12-12 R13)
+  const na = { name: NAKSHATRA_NAMES[Math.min(26, Math.floor(ml / (360 / 27)))] as string, pada: Math.min(4, Math.floor((ml % (360 / 27)) / (360 / 108)) + 1) };
   const masa = p.masa.display;
   const svName = p.samvatsara.nameNorth; const svIdx = SAMVATSARA_NAMES.indexOf(svName as any);
   const rituIdx = RITU_NAMES.indexOf(p.ritu as any);
