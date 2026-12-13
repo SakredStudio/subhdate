@@ -240,6 +240,7 @@ ul.reasons li.avoid::marker { color: var(--avoid); }
   .app-shell { position: relative; z-index: 1; display: grid; grid-template-columns: 310px minmax(0, 640px) 310px; gap: 26px; max-width: 1340px; margin: 0 auto; padding: 14px 20px 110px; align-items: start; }
   body[data-onboard="0"] .app-shell { display: block; }
   body[data-onboard="0"] .desk-rail { display: none !important; }
+  body[data-onboard="0"] .view { margin: 0 auto; }
   .view { width: 100%; margin: 0; padding: 12px 22px 32px; background: rgba(255, 253, 248, 0.62); border: 1px solid var(--glass-border); border-radius: 24px; box-shadow: 0 14px 40px rgba(37, 28, 48, 0.08); backdrop-filter: blur(14px); }
   html[data-theme="dark"] .view { background: rgba(18, 26, 47, 0.68); box-shadow: 0 14px 44px rgba(0, 0, 0, 0.4); }
   .desk-rail { display: flex; flex-direction: column; gap: 16px; position: sticky; top: 82px; }
