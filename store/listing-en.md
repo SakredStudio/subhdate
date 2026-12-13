@@ -58,7 +58,7 @@ Calendar · Astrology · Hinduism · Festivals · Indian
 
 ## Contact
 
-- Email: hello@sakredstudio.ca (placeholder, Soul confirms)
+- Email: office@sakredstudio.ca
 - Website: https://shubhdate.sakredstudio.ca/
 - Privacy policy: https://shubhdate.sakredstudio.ca/privacy.html
 

@@ -102,6 +102,6 @@ Expected rating: Everyone / PEGI 3 / IARC "all ages" (the app is still declared 
 | COVID-19 contact tracing or status | No |
 | Financial features | None (no loans, no payments outside Play) |
 | Health | Not a health app; no health data |
-| Data deletion | Deletion available in-app (Settings) and by email (hello@sakredstudio.ca) |
+| Data deletion | Deletion available in-app (Settings) and by email (office@sakredstudio.ca) |
 | App access | All features available without login; no credentials needed for review |
 | Privacy policy URL | https://shubhdate.sakredstudio.ca/privacy.html |

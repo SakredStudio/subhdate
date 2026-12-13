@@ -107,7 +107,7 @@ once: `npx wrangler secret delete STRIPE_SECRET_KEY`.
 The rules are public at `/refunds.html` and printed on the buy card and above Stripe's Pay button:
 refund within 7 days if the report did not unlock, does not work, or was charged twice; an unlocked report cannot
 be returned; the Family plan is refundable within 7 days if no full report was opened. Requests come to
-sakredfamily@gmail.com.
+office@sakredstudio.ca.
 
 - **Refunding:** Stripe → Payments → the payment → Refund, full amount. The webhook locks the report again within
   a minute (verified 2026-11-14).

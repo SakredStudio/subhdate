@@ -30,7 +30,7 @@ describe('service worker: what may replace the cached app shell', () => {
     expect(shouldCacheShell('/', '/', null)).toBe(false);
   });
   it('the fetch handler uses the rule, and the cache version and the ?v= stamps match what ships', () => {
-    expect(sw).toContain("const VERSION = 'shubhdate-v28'"); // v28: privacy.html (precached) changed, review 2026-12-12 R1/R6
+    expect(sw).toContain("const VERSION = 'shubhdate-v29'"); // v29: contact address office@ on privacy/refunds (precached), review R20
     expect(sw).toMatch(/if \(shouldCacheShell\(url\.pathname, scopePath, res\)\) \{[^}]*c\.put\('\.\/index\.html'/);
     expect(sw.match(/c\.put\('\.\/index\.html'/g)).toHaveLength(1); // the only place the shell is written
     const html = readFileSync(new URL('../../app/index.html', import.meta.url), 'utf8');
@@ -106,7 +106,7 @@ describe('strings near purchases', () => {
   });
   it('no language still promises that Restore brings every purchase back', () => {
     for (const lang of ['en', 'hi', 'gu', 'hinglish']) {
-      expect(U[lang]['settings.purchasesNote'], lang).toContain('sakredfamily@gmail.com');
+      expect(U[lang]['settings.purchasesNote'], lang).toContain('office@sakredstudio.ca');
       expect(U[lang]['settings.deleteConfirm'], lang).toContain('PDF');
     }
     expect(U.en['settings.purchasesNote']).not.toContain('brings them back on a new phone');

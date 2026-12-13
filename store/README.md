@@ -24,7 +24,7 @@ table open; nothing else needs thinking. Build/upload steps are in `docs/PLAY-TW
 | | Gujarati (gu-IN) | `store/listing-gu.md` + `store/screenshots/gu/01…06.png` |
 | Store settings | App category | Lifestyle |
 | | Tags | Calendar, Astrology, Hinduism, Festivals, Indian (pick up to 5 that the Console offers) |
-| | Contact email | `hello@sakredstudio.ca` (placeholder: confirm it exists and receives mail) |
+| | Contact email | `office@sakredstudio.ca` (confirmed working by Soul 2026-12-13; hello@ does not receive mail) |
 | | Website | `https://shubhdate.sakredstudio.ca/` |
 | | Phone | optional, leave blank |
 | App content → Privacy policy | URL | `https://shubhdate.sakredstudio.ca/privacy.html` |
