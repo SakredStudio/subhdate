@@ -16,3 +16,12 @@ export function humanSource(s: string): string {
     .replace(/[;:,]\s*$/, '')
     .trim();
 }
+
+/** A calendar date ("2027-01-15") as text, e.g. "Fri, 15 Jan 2027". The date is a day, not an instant, so it is
+ *  printed in UTC, where it was built: formatting in the phone's own zone printed the next day at UTC+12/+13
+ *  (New Zealand, Fiji). Review 12 Dec 2026, A1. */
+export function fmtIsoDate(iso: string, lang: string): string {
+  const [y, m, d] = iso.split('-').map(Number);
+  const locale = lang === 'hi' || lang === 'mr' ? 'hi-IN' : lang === 'gu' ? 'gu-IN' : 'en-GB';
+  return new Intl.DateTimeFormat(locale, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(y, m - 1, d, 12)));
+}

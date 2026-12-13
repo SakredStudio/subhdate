@@ -419,6 +419,10 @@
     "hi": "दिवित",
     "gu": "દિવિત",
     "m": "immortal"
+   },{"en": "Deepak",
+    "hi": "दीपक",
+    "gu": "દીપક",
+    "m": "lamp"
    }
   ],
   "Du": [{"en": "Durgesh",
@@ -443,10 +447,6 @@
     "hi": "देवर्ष",
     "gu": "દેવર્ષ",
     "m": "divine sage"
-   },{"en": "Deepak",
-    "hi": "दीपक",
-    "gu": "દીપક",
-    "m": "lamp"
    }
   ],
   "Do": [],
@@ -488,6 +488,10 @@
     "hi": "मितांश",
     "gu": "મિતાંશ",
     "m": "friend's part"
+   },{"en": "Meet",
+    "hi": "मीत",
+    "gu": "મીત",
+    "m": "friend"
    }
   ],
   "Mu": [{"en": "Mukul",
@@ -504,11 +508,7 @@
     "m": "happy"
    }
   ],
-  "Me": [{"en": "Meet",
-    "hi": "मीत",
-    "gu": "મીત",
-    "m": "friend"
-   },{"en": "Megh",
+  "Me": [{"en": "Megh",
     "hi": "मेघ",
     "gu": "મેઘ",
     "m": "cloud"
@@ -596,10 +596,6 @@
     "hi": "तोषण",
     "gu": "તોષણ",
     "m": "satisfying"
-   },{"en": "Toral",
-    "hi": "तोरल",
-    "gu": "તોરલ",
-    "m": "soft, folk heroine"
    }
   ],
   "Pa": [{"en": "Parth",
@@ -622,6 +618,10 @@
     "hi": "पंकज",
     "gu": "પંકજ",
     "m": "lotus"
+   },{"en": "Pehel",
+    "hi": "पहल",
+    "gu": "પહેલ",
+    "m": "initiative"
    }
   ],
   "Pi": [{"en": "Piyush",
@@ -650,6 +650,10 @@
     "hi": "पूरव",
     "gu": "પૂરવ",
     "m": "eastern"
+   },{"en": "Poojan",
+    "hi": "पूजन",
+    "gu": "પૂજન",
+    "m": "worship"
    }
   ],
   "Sha": [{"en": "Shaurya",
@@ -698,18 +702,8 @@
     "m": "lord, deity"
    }
   ],
-  "Pe": [{"en": "Pehel",
-    "hi": "पहल",
-    "gu": "પહેલ",
-    "m": "initiative"
-   }
-  ],
-  "Po": [{"en": "Poojan",
-    "hi": "पूजन",
-    "gu": "પૂજન",
-    "m": "worship"
-   }
-  ],
+  "Pe": [],
+  "Po": [],
   "Ra": [{"en": "Raghav",
     "hi": "राघव",
     "gu": "રાઘવ",
@@ -812,14 +806,14 @@
     "hi": "निशांत",
     "gu": "નિશાંત",
     "m": "dawn"
-   }
-  ],
-  "Nu": [],
-  "Ne": [{"en": "Neel",
+   },{"en": "Neel",
     "hi": "नील",
     "gu": "નીલ",
     "m": "blue"
-   },{"en": "Nemish",
+   }
+  ],
+  "Nu": [],
+  "Ne": [{"en": "Nemish",
     "hi": "नेमिष",
     "gu": "નેમિષ",
     "m": "Vishnu"
@@ -1015,6 +1009,10 @@
     "hi": "जीविन",
     "gu": "જીવિન",
     "m": "giver of life"
+   },{"en": "Jeet",
+    "hi": "जीत",
+    "gu": "જીત",
+    "m": "victory"
    }
   ],
   "Khi": [],
@@ -1041,11 +1039,7 @@
     "m": "pair, Radha-Krishna"
    }
   ],
-  "Je": [{"en": "Jeet",
-    "hi": "जीत",
-    "gu": "જીત",
-    "m": "victory"
-   },{"en": "Jenil",
+  "Je": [{"en": "Jenil",
     "hi": "जेनिल",
     "gu": "જેનિલ",
     "m": "victorious"
@@ -1083,6 +1077,10 @@
     "hi": "गिरिराज",
     "gu": "ગિરિરાજ",
     "m": "king of mountains"
+   },{"en": "Geet",
+    "hi": "गीत",
+    "gu": "ગીત",
+    "m": "song"
    }
   ],
   "Gu": [{"en": "Gunjan",
@@ -1099,12 +1097,7 @@
     "m": "virtuous"
    }
   ],
-  "Ge": [{"en": "Geet",
-    "hi": "गीत",
-    "gu": "ગીત",
-    "m": "song"
-   }
-  ],
+  "Ge": [],
   "Go": [{"en": "Govind",
     "hi": "गोविंद",
     "gu": "ગોવિંદ",
@@ -1293,22 +1286,17 @@
     "hi": "लिशा",
     "gu": "લિશા",
     "m": "lotus"
-   }
-  ],
-  "Lu": [{"en": "Lubdha",
-    "hi": "लुब्धा",
-    "gu": "લુબ્ધા",
-    "m": "enchanted"
-   }
-  ],
-  "Le": [{"en": "Lekha",
-    "hi": "लेखा",
-    "gu": "લેખા",
-    "m": "writing, line"
    },{"en": "Leela",
     "hi": "लीला",
     "gu": "લીલા",
     "m": "divine play"
+   }
+  ],
+  "Lu": [],
+  "Le": [{"en": "Lekha",
+    "hi": "लेखा",
+    "gu": "લેખા",
+    "m": "writing, line"
    }
   ],
   "Lo": [{"en": "Lopa",
@@ -1603,6 +1591,10 @@
     "hi": "हिताक्षी",
     "gu": "હિતાક્ષી",
     "m": "kind-eyed"
+   },{"en": "Heer",
+    "hi": "हीर",
+    "gu": "હીર",
+    "m": "diamond"
    }
   ],
   "Hu": [],
@@ -1618,10 +1610,6 @@
     "hi": "हेमा",
     "gu": "હેમા",
     "m": "gold"
-   },{"en": "Heer",
-    "hi": "हीर",
-    "gu": "હીર",
-    "m": "diamond"
    }
   ],
   "Ho": [],
@@ -1659,6 +1647,10 @@
     "hi": "दीप्ति",
     "gu": "દીપ્તિ",
     "m": "radiance"
+   },{"en": "Deepa",
+    "hi": "दीपा",
+    "gu": "દીપા",
+    "m": "lamp"
    }
   ],
   "Du": [{"en": "Durga",
@@ -1679,10 +1671,6 @@
     "hi": "देवांशी",
     "gu": "દેવાંશી",
     "m": "part of the divine"
-   },{"en": "Deepa",
-    "hi": "दीपा",
-    "gu": "દીપા",
-    "m": "lamp"
    },{"en": "Deshna",
     "hi": "देशना",
     "gu": "દેશના",
@@ -1744,11 +1732,7 @@
     "m": "innocent"
    }
   ],
-  "Me": [{"en": "Meera",
-    "hi": "मीरा",
-    "gu": "મીરા",
-    "m": "devotee of Krishna"
-   },{"en": "Megha",
+  "Me": [{"en": "Megha",
     "hi": "मेघा",
     "gu": "મેઘા",
     "m": "cloud"
@@ -1946,12 +1930,7 @@
   ],
   "Tha": [],
   "Pe": [],
-  "Po": [{"en": "Poonam",
-    "hi": "पूनम",
-    "gu": "પૂનમ",
-    "m": "full moon"
-   }
-  ],
+  "Po": [],
   "Ra": [{"en": "Radha",
     "hi": "राधा",
     "gu": "રાધા",
@@ -2058,6 +2037,10 @@
     "hi": "निराली",
     "gu": "નિરાલી",
     "m": "unique"
+   },{"en": "Neeti",
+    "hi": "नीति",
+    "gu": "નીતિ",
+    "m": "ethics"
    }
   ],
   "Nu": [{"en": "Nupur",
@@ -2078,10 +2061,6 @@
     "hi": "नेत्रा",
     "gu": "નેત્રા",
     "m": "eyes"
-   },{"en": "Neeti",
-    "hi": "नीति",
-    "gu": "નીતિ",
-    "m": "ethics"
    }
   ],
   "No": [],
@@ -2156,6 +2135,10 @@
     "hi": "भुवि",
     "gu": "ભુવિ",
     "m": "heaven, earth"
+   },{"en": "Bhoomika",
+    "hi": "भूमिका",
+    "gu": "ભૂમિકા",
+    "m": "role, earth"
    }
   ],
   "Dha": [{"en": "Dhara",
@@ -2183,12 +2166,7 @@
    }
   ],
   "Bhe": [],
-  "Bho": [{"en": "Bhoomika",
-    "hi": "भूमिका",
-    "gu": "ભૂમિકા",
-    "m": "role, earth"
-   }
-  ],
+  "Bho": [],
   "Ja": [{"en": "Jaya",
     "hi": "जया",
     "gu": "જયા",
@@ -2286,6 +2264,14 @@
     "hi": "गिरिजा",
     "gu": "ગિરિજા",
     "m": "Parvati"
+   },{"en": "Geeta",
+    "hi": "गीता",
+    "gu": "ગીતા",
+    "m": "the song divine"
+   },{"en": "Geetika",
+    "hi": "गीतिका",
+    "gu": "ગીતિકા",
+    "m": "little song"
    }
   ],
   "Gu": [{"en": "Gunjan",
@@ -2298,16 +2284,7 @@
     "m": "virtuous"
    }
   ],
-  "Ge": [{"en": "Geeta",
-    "hi": "गीता",
-    "gu": "ગીતા",
-    "m": "the song divine"
-   },{"en": "Geetika",
-    "hi": "गीतिका",
-    "gu": "ગીતિકા",
-    "m": "little song"
-   }
-  ],
+  "Ge": [],
   "Go": [{"en": "Gopika",
     "hi": "गोपिका",
     "gu": "ગોપિકા",
@@ -2334,10 +2311,6 @@
     "hi": "साक्षी",
     "gu": "સાક્ષી",
     "m": "witness"
-   },{"en": "Sanvi",
-    "hi": "सान्वी",
-    "gu": "સાન્વી",
-    "m": "knowledge"
    }
   ],
   "Si": [{"en": "Siya",
@@ -2404,10 +2377,6 @@
     "hi": "झान्वी",
     "gu": "ઝાન્વી",
     "m": "the Ganga"
-   },{"en": "Jhilmil",
-    "hi": "झिलमिल",
-    "gu": "ઝિલમિલ",
-    "m": "sparkle"
    }
   ],
   "Jna": [{"en": "Gyanvi",

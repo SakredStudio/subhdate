@@ -119,6 +119,12 @@ describe('website purchase routes', () => {
     expect(made[0]).toMatchObject({ price: 'price_r', success_url: `${SITE}/?paid={CHECKOUT_SESSION_ID}#/milan`, cancel_url: `${SITE}/#/milan`, description: 'ShubhDate Compatibility Report' });
   });
 
+  it('checkout also returns the session id, so the app can keep it before leaving (review 12 Dec 2026, A2)', async () => {
+    const { db } = fakeDb(); const made = stripe();
+    const body: any = await (await call(env(db), '/v1/web/checkout', { sku: 'report_single', dev: DEV, back: 'report' })).json();
+    expect(body).toEqual({ url: made[0].url, session: made[0].id });
+  });
+
   it('config: prices when set up, nothing on a fresh deploy', async () => {
     const { db } = fakeDb();
     expect(await (await call(env(db), '/v1/web/config')).json()).toEqual({ enabled: true, prices: { report_single: 'CA$9', family_annual: 'CA$29' } });

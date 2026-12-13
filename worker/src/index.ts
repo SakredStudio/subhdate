@@ -120,7 +120,7 @@ async function refresh(req: Request, env: Env): Promise<Response> {
 
 // ---------- website purchases (Stripe Checkout) ----------
 // GET  /v1/web/config            -> { enabled, prices } : what the website may offer right now
-// POST /v1/web/checkout          { sku, dev, back } -> { url } : a Stripe Checkout page for one product
+// POST /v1/web/checkout          { sku, dev, back } -> { url, session } : a Stripe Checkout page for one product
 // POST /v1/web/claim             { session, dev } -> { token, entitlement, restoreCode? } : called when the buyer lands back
 // POST /v1/web/restore           { code, dev } -> { token, entitlement } : move a Family plan to this browser
 // POST /stripe/webhook           Stripe -> grant on payment (the buyer may never come back), revoke on refund or dispute
@@ -145,7 +145,9 @@ async function webCheckout(req: Request, env: Env): Promise<Response> {
       description: `ShubhDate ${sku === 'report_single' && b.back === 'milan' ? 'Compatibility Report' : PRODUCT_LABEL[sku]}${sku === 'family_annual' ? ` · restore code ${code}` : ''}`,
       submitNote: CHECKOUT_TERMS,
     });
-    return json({ url: s.url }, 200, cors(env));
+    // The session id too: the app keeps it before leaving, so a buyer who never comes back through the return link
+    // still gets the purchase on the next start (review 12 Dec 2026, A2).
+    return json({ url: s.url, session: s.id }, 200, cors(env));
   } catch (e: any) { return json({ error: 'stripe_error', detail: String(e?.message ?? e).slice(0, 200) }, 502, cors(env)); }
 }
 

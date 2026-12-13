@@ -7,11 +7,11 @@ import { aboutHtml, privacyHtml } from './screens/about.ts';
 import { WAITLIST_URL, IS_PLACEHOLDER } from './config.ts';
 import { renderReport } from './screens/report.ts';
 import { closeReport } from './screens/report-shell.ts';
-import { webOffer, startWebCheckout, claimWebPurchase, restoreWebPurchase, takePaidSession, pendingPaidSession, forgetPaidSession, isFinalClaimError, type WebShop } from './webpay.ts';
+import { webOffer, startWebCheckout, claimWebPurchase, restoreWebPurchase, takePaidSession, pendingPaidSession, forgetPaidSession, isFinalClaimError, dropsPaidSession, paidSessionLeftAt, checkPendingBeforeCheckout, type WebShop } from './webpay.ts';
 import { renderNaam, openSavedNaam } from './screens/naam.ts';
 import { renderMilan, openSavedMilan } from './screens/milan.ts';
 import { renderShagun } from './screens/shagun.ts';
-import { humanSource } from './format.ts';
+import { humanSource, fmtIsoDate } from './format.ts';
 import { isEntitled, isReportUnlocked as reportUnlockedFor, useStore, consumeReport, listMyReports, type MyReport } from './entitlement.ts';
 import { refreshIfStale, restorePurchases, restoreSilently, isPlayBillingAvailable, isAndroidWebView, markBought, forgetDevice, openManageSubscriptions, PurchaseError } from './billing.ts';
 import { loadEntitlement } from './entitlement.ts';
@@ -66,7 +66,7 @@ const esc = (s: any) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;'
 const tz = () => S.city.tz;
 const fmtTime = (iso: string | null | undefined, zone = tz()) => iso ? new Intl.DateTimeFormat(S.lang === 'en' ? 'en-GB' : 'en-GB', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: zone }).format(new Date(iso)) : '—';
 const fmtTimeD = (iso: string | null | undefined, ref: string, zone = tz()) => { if (!iso) return '—'; const d = new Date(iso); const day = new Intl.DateTimeFormat('en-CA', { timeZone: zone }).format(d); const diff = Math.round((Date.parse(day) - Date.parse(ref)) / 86400000); return fmtTime(iso, zone) + (diff > 0 ? ' (+' + diff + ')' : diff < 0 ? ' (' + diff + ')' : ''); };
-const fmtDate = (iso: string) => { const [y, m, d] = iso.split('-').map(Number); return new Intl.DateTimeFormat(S.lang === 'hi' || S.lang === 'mr' ? 'hi-IN' : S.lang === 'gu' ? 'gu-IN' : 'en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(Date.UTC(y, m - 1, d, 12))); };
+const fmtDate = (iso: string) => fmtIsoDate(iso, S.lang); // a calendar day: printed in UTC, never the phone's zone (format.ts)
 const todayIso = () => new Intl.DateTimeFormat('en-CA', { timeZone: tz() }).format(new Date());
 const addIso = (iso: string, days: number) => { const [y, m, d] = iso.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10); };
 const place = () => ({ name: S.city.name, lat: S.city.lat, lon: S.city.lon, tz: S.city.tz });
@@ -460,7 +460,9 @@ async function renderSettings() {
   if (isStale(seq)) return;
   // "Manage subscription" opens Google Play: only for the Play app, or a visitor whose plan was bought there.
   const showManage = inPlay || ent?.entitlement.source === 'play';
-  const pendingWeb = !inPlay && !!pendingPaidSession();
+  // A session kept only because the browser left for Stripe is not known to be paid: no "waiting" line for it
+  // (the start-up claim and Restore still ask about it).
+  const pendingWeb = !inPlay && !!pendingPaidSession() && paidSessionLeftAt() === null;
   const entLine = ent ? (ent.entitlement.sku === 'family_annual' ? t('settings.famActive', { date: new Date(ent.entitlement.exp * 1000).toLocaleDateString() }) : t('settings.creditsLeft', { n: (ent.entitlement.credits ?? 0) + (ent.entitlement.naam ?? 0) })) : t('settings.noPurchases');
   const shagunLine = ent?.entitlement.shagun || ent?.entitlement.sku === 'shagun_pro' ? ` ${t('settings.shagunPro')}` : '';
   view.innerHTML = `<h1>${t('settings.title')}</h1>
@@ -585,6 +587,12 @@ async function webShop(): Promise<WebShop | null> {
   return {
     prices: o.prices,
     buy: async (sku, back) => {
+      // A payment made earlier may still be unconfirmed (the buyer did not come back through Stripe's return link).
+      // Ask about it before opening a second checkout, so the buy button never invites a second charge.
+      const p = await checkPendingBeforeCheckout();
+      if (p.state === 'unlocked') { showWebUnlocked(p.restoreCode); return; }
+      if (p.state === 'wait') { showPayError({ err: p.err, retry: () => { void confirmWebPurchase(true); } }); return; }
+      if (p.state === 'other_device') { showPayError({ err: p.err }); return; }
       try { if (back === 'report' && lastReq) sessionStorage.setItem(PENDING_REQ_KEY, JSON.stringify(lastReq)); } catch { /* storage blocked: the buyer searches again after paying */ }
       await startWebCheckout(sku, back);
     },
@@ -614,15 +622,20 @@ async function confirmWebPurchase(manual = false): Promise<void> {
   try {
     const r = await claimWebPurchase(session);
     forgetPaidSession();
-    try { sessionStorage.removeItem(PENDING_REQ_KEY); } catch { /* storage blocked */ }
-    toast(t('report.unlocked')); route();
-    if (r.restoreCode) sheet(`<h3>${esc(t('report.webCodeTitle'))}</h3><p class="small muted">${esc(t('report.webCodeBody'))}</p><p style="font:600 26px/1.3 ui-monospace,Consolas,monospace;letter-spacing:0.06em;text-align:center;margin:14px 0;user-select:all">${esc(r.restoreCode)}</p><button class="btn btn-gold" data-close type="button">OK</button>`, root => root.querySelector('button[data-close]')?.addEventListener('click', closeSheet));
+    showWebUnlocked(r.restoreCode);
   } catch (e: any) {
     const err = String(e?.code ?? e?.message ?? 'error');
     const final = isFinalClaimError(err);
-    if (final) forgetPaidSession();
+    // A session kept when the browser left for Stripe stays while its page can still be paid ("not paid" yet).
+    if (dropsPaidSession(err)) forgetPaidSession();
     if (fromLink || manual) showPayError({ err, retry: final ? undefined : () => { void confirmWebPurchase(true); } });
   } finally { confirmingWeb = false; }
+}
+/** A website payment was confirmed: unlock the screen, and show a Family plan's restore code. */
+function showWebUnlocked(restoreCode: string | null) {
+  try { sessionStorage.removeItem(PENDING_REQ_KEY); } catch { /* storage blocked */ }
+  toast(t('report.unlocked')); route();
+  if (restoreCode) sheet(`<h3>${esc(t('report.webCodeTitle'))}</h3><p class="small muted">${esc(t('report.webCodeBody'))}</p><p style="font:600 26px/1.3 ui-monospace,Consolas,monospace;letter-spacing:0.06em;text-align:center;margin:14px 0;user-select:all">${esc(restoreCode)}</p><button class="btn btn-gold" data-close type="button">OK</button>`, root => root.querySelector('button[data-close]')?.addEventListener('click', closeSheet));
 }
 /** "Restore purchases": claim what Google Play still holds for this phone, confirm a website payment that is still
  *  waiting, then ask the Worker what this device owns. true when the device ends up with a purchase. */
@@ -630,7 +643,7 @@ async function restoreAll(): Promise<boolean> {
   try { await restorePurchases(); } catch { /* not the Play app, or offline */ }
   const session = pendingPaidSession();
   if (session && !(await isPlayApp().catch(() => false))) {
-    try { await claimWebPurchase(session); forgetPaidSession(); } catch (e: any) { if (isFinalClaimError(e?.code)) forgetPaidSession(); }
+    try { await claimWebPurchase(session); forgetPaidSession(); } catch (e: any) { if (dropsPaidSession(e?.code)) forgetPaidSession(); }
   }
   await refreshIfStale({ force: true }).catch(() => null);
   return !!(await loadEntitlement().catch(() => null));

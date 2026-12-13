@@ -5,7 +5,7 @@
 
 import type { Place } from './astro.ts';
 import { moonSidereal } from './astro.ts';
-import { localMidnightUtc, parseIsoDate, addMinutes } from './time.ts';
+import { localMidnightUtc, localTimeUtc, parseIsoDate, addMinutes, addDays } from './time.ts';
 import { NAKSHATRA_NAMES, RASHI_NAMES } from './names.ts';
 import type { PanchangDay } from './panchanga.ts';
 
@@ -39,15 +39,18 @@ function janmaAt(t: Date): Janma {
 /** Janma nakshatra and rashi from birth data. */
 export function janma(birth: Birth): JanmaResult {
   const { y, m, d } = parseIsoDate(birth.date);
-  const midnight = localMidnightUtc(y, m, d, birth.place.tz);
   if (birth.time) {
     const [hh, mm] = birth.time.split(':').map(Number);
-    const t = addMinutes(midnight, hh * 60 + mm);
+    // the UTC offset in force at the birth moment, not at midnight (DST change days)
+    const t = localTimeUtc(y, m, d, hh, mm, birth.place.tz);
     const j = janmaAt(t);
     return { primary: j, ambiguous: false, candidates: [j], birthTimeKnown: true };
   }
-  // unknown time: sample the day; collect distinct (nakshatra, rashi) pairs with their share of the day
-  const samples = 24 * 4;
+  // unknown time: sample the civil day (23 or 25 hours on a DST change day); collect distinct (nakshatra, rashi) pairs with their share of the day
+  const midnight = localMidnightUtc(y, m, d, birth.place.tz);
+  const next = addDays(new Date(Date.UTC(y, m - 1, d)), 1);
+  const nextMidnight = localMidnightUtc(next.getUTCFullYear(), next.getUTCMonth() + 1, next.getUTCDate(), birth.place.tz);
+  const samples = Math.max(1, Math.round((nextMidnight.getTime() - midnight.getTime()) / (15 * 60000)));
   const counts = new Map<string, { j: Janma; n: number }>();
   for (let i = 0; i < samples; i++) {
     const j = janmaAt(addMinutes(midnight, i * 15));

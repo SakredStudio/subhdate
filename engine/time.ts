@@ -68,6 +68,28 @@ export function localMidnightUtc(y: number, m: number, d: number, tz: string): D
   return guess;
 }
 
+/**
+ * The UTC instant of local clock time hour:minute on civil date (y, m, d) in `tz`, using the UTC offset
+ * in force at that moment (not the offset at midnight), so births on a daylight-saving change day are right.
+ * A clock time that occurs twice (fall back) resolves to the first occurrence; a time skipped by a
+ * spring-forward gap resolves as if the clock had not yet moved (02:30 -> 03:30 daylight time),
+ * the same as JavaScript Temporal's 'compatible' disambiguation.
+ */
+export function localTimeUtc(y: number, m: number, d: number, hour: number, minute: number, tz: string): Date {
+  const naive = Date.UTC(y, m - 1, d, hour, minute, 0);
+  // offsets in force a day either side; DST transitions are months apart, so these are the before/after offsets
+  const offBefore = tzOffsetMinutes(new Date(naive - MS_PER_DAY), tz);
+  const offAfter = tzOffsetMinutes(new Date(naive + MS_PER_DAY), tz);
+  const valid: Date[] = [];
+  for (const off of offBefore === offAfter ? [offBefore] : [offBefore, offAfter]) {
+    const cand = new Date(naive - off * 60000);
+    if (tzOffsetMinutes(cand, tz) === off) valid.push(cand);
+  }
+  if (valid.length) return valid.reduce((a, b) => (b.getTime() < a.getTime() ? b : a));
+  // no offset fits: the time was skipped by a forward jump; read it with the offset from before the jump
+  return new Date(naive - offBefore * 60000);
+}
+
 /** 'YYYY-MM-DD' of the local civil date of instant `d` in `tz`. */
 export function isoDate(d: Date, tz: string): string {
   const c = civil(d, tz);

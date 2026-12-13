@@ -14,7 +14,7 @@
 
 import type { Place, NodeMode, PlanetName } from './astro.ts';
 import { sunSidereal, moonSidereal, planetSidereal, rahuSidereal, ketuSidereal, lagnaSidereal, isRetrograde, ayanamsaAt } from './astro.ts';
-import { localMidnightUtc, parseIsoDate, addMinutes } from './time.ts';
+import { localTimeUtc, parseIsoDate } from './time.ts';
 import { NAKSHATRA_NAMES, RASHI_NAMES } from './names.ts';
 import { janma, type Birth } from './personal.ts';
 
@@ -129,10 +129,10 @@ const SRC = 'Brihat Parashara Hora Shastra, Phaladeepika; textbook definition, t
 /** Birth instant (UTC) from local civil date/time; local noon when the time is unknown. */
 export function birthInstant(birth: Birth): Date {
   const { y, m, d } = parseIsoDate(birth.date);
-  const midnight = localMidnightUtc(y, m, d, birth.place.tz);
-  if (!birth.time) return addMinutes(midnight, 12 * 60);
+  // the clock time is read with the UTC offset in force at that moment (a DST change day is not one offset all day)
+  if (!birth.time) return localTimeUtc(y, m, d, 12, 0, birth.place.tz);
   const [hh, mm] = birth.time.split(':').map(Number);
-  return addMinutes(midnight, hh * 60 + mm);
+  return localTimeUtc(y, m, d, hh, mm, birth.place.tz);
 }
 
 /** The natal chart. */
