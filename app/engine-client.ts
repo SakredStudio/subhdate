@@ -16,8 +16,16 @@ export function call<T = any>(op: string, args: any): Promise<T> {
   return new Promise<T>((resolve, reject) => { pending.set(id, { resolve, reject }); w().postMessage({ id, op, args }); });
 }
 const mem = new Map<string, any>();
+/** The cache key of one Today payload: everything the engine reads for it. The birth place and the month system
+ *  were missing (review 12 Dec 2026, B10 item 57): a corrected birth city kept the old "Your bala", and a switch
+ *  between Purnimanta and Amanta kept the old sankalpa, for every day already seen. v2 leaves the v1 entries unread. */
+export function dayKey(date: string, place: any, opts: any, lang: string, birth?: any): string {
+  const at = (p: any) => p ? `${Number(p.lat).toFixed(3)},${Number(p.lon).toFixed(3)},${p.tz}` : '';
+  const b = birth ? `${birth.date}${birth.time ?? ''}@${at(birth.place)}` : '';
+  return `day|${date}|${place.lat.toFixed(3)}|${place.lon.toFixed(3)}|${place.tz}|${opts.sunrise}|${opts.region}|${opts.monthSystem ?? ''}|${opts.abhijitWed ? 1 : 0}|${lang}|${b}|v2`;
+}
 export async function dayCached(date: string, place: any, opts: any, lang: string, birth?: any) {
-  const key = `day|${date}|${place.lat.toFixed(3)}|${place.lon.toFixed(3)}|${place.tz}|${opts.sunrise}|${opts.region}|${lang}|${birth ? birth.date + (birth.time ?? '') : ''}|v1`;
+  const key = dayKey(date, place, opts, lang, birth);
   if (mem.has(key)) return mem.get(key);
   const hit = await db.cacheGet(key);
   if (hit) { mem.set(key, hit); return hit; }

@@ -50,6 +50,13 @@ export async function isPlayBillingAvailable(): Promise<boolean> {
   if (typeof window === 'undefined' || !('getDigitalGoodsService' in window) || !('PaymentRequest' in window)) return false;
   return (await service()) !== null;
 }
+/** Like isPlayBillingAvailable, but tells a bridge that did not answer in time ('unknown', asked again next time)
+ *  apart from one that is not there ('no'). main.ts never takes 'unknown' as "not the Play app" (review B2). */
+export async function playBillingState(): Promise<'yes' | 'no' | 'unknown'> {
+  if (typeof window === 'undefined' || !('getDigitalGoodsService' in window) || !('PaymentRequest' in window)) return 'no';
+  const s = await service();
+  return s ? 'yes' : svc === undefined ? 'unknown' : 'no';
+}
 const priceCache = new Map<string, ProductDetails>();
 /** Play's localised prices for the given SKUs (empty when unavailable). A screen asks only for what it sells, a price
  *  found once is kept for the page's lifetime, and the whole lookup gives up after `timeoutMs`. */

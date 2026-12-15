@@ -3,10 +3,13 @@
 // Order: cover, the five best windows, then three slides per date (the date, its day hour by hour, its sankalpa),
 // then the appendix for the pandit (one slide per chosen moment, conventions, sources).
 // Free preview: cover + the best date's three slides; the rest is blurred until the device is entitled
-// (Play Billing, see entitlement.ts) or the dev/QA flag localStorage['shubhdate.devReport']==='1' is set.
+// (Play Billing or Stripe, see entitlement.ts; in a dev build also the QA flag, see main.ts). An unused credit is
+// never spent by just looking: the preview shows a "Use 1 report credit" button and the credit goes on that tap,
+// as on the Compatibility and Naming screens (review 12 Dec 2026, B5 item 22).
 import { humanSource } from '../format.ts';
 import { getDeviceId } from '../entitlement.ts';
 import type { ReportModel, ReportDay, RWin } from '../../engine/report.ts';
+import type { ReportAccess } from '../entitlement.ts';
 import type { WebShop } from '../webpay.ts';
 import { fillBuySlot, buyLoadingHtml, type PayErr } from './buy-slot.ts';
 import { loadReportFonts, reportDeck, reportToolbar, mountReport, slideTitle, label, heading, fact, kv, list, scoreRing, dateParts, licenceRef } from './report-shell.ts';
@@ -19,19 +22,35 @@ export interface ReportCtx {
   esc: (s: any) => string; fmtTime: (iso: string | null | undefined, zone?: string) => string; fmtTimeD: (iso: string | null | undefined, ref: string, zone?: string) => string; fmtDate: (iso: string) => string;
   scoreRing: (n: number) => string; toast: (m: string) => void;
   call: (op: string, args: any) => Promise<any>;
-  /** isUnlocked answers for THIS report (main.ts passes its key): a report that already used a credit stays unlocked. */
-  lastReq: any; isUnlocked: () => Promise<boolean>;
-  /** called on every full render; main.ts uses a credit the first time and lists the report under "My reports" */
-  onFirstFullRender?: (info: { label: string; city: string }) => void;
+  /** the search the report is built from, and its paid key (the names typed on a report are kept per key) */
+  lastReq: any; reportKey?: string;
+  /** THIS report's state (main.ts passes its key): 'open' = paid for (or the Family plan), 'credit' = an unused
+   *  credit could pay for it (asked first), 'locked' = buy */
+  access: () => Promise<ReportAccess>;
+  /** spends the credit on the user's tap ('credit'), or confirms and lists an open report under "My reports";
+   *  false = it may not be shown */
+  useCredit?: (info: { label: string; city: string }) => Promise<boolean>;
   /** the website's Stripe checkout; resolves null while it is not set up, rejects when its prices could not be loaded or this is the Play app */
   webShop?: () => Promise<WebShop | null>;
   /** the error sheet that stays (a failed purchase or confirmation) */
   payError?: (e: PayErr) => void;
 }
 
-const NAMES_KEY = 'shubhdate.reportNames';
+// Names typed on a report, kept per report key (review B10 item 44: one global setting put the last names typed on
+// every report reopened from My reports). Up to 100 reports; the oldest names go first.
+const NAMES_KEY = 'shubhdate.reportNames.v2';
+const MAX_NAMED = 100;
+type Names = { person1?: string; person2?: string };
 const LIMB_KEY: Record<string, string> = { vara: 'today.vara', tithi: 'today.tithi', nakshatra: 'today.nakshatra', yoga: 'today.yoga', karana: 'today.karana', masa: 'today.masa', moonRashi: 'today.moonSign', sunRashi: 'today.sunSign', ritu: 'today.ritu', ayana: 'today.ayana', samvatsara: 'today.samvat' };
-function loadNames(): { person1?: string; person2?: string } { try { return JSON.parse(localStorage.getItem(NAMES_KEY) || '{}'); } catch { return {}; } }
+function allNames(): Record<string, Names> { try { const o = JSON.parse(localStorage.getItem(NAMES_KEY) || '{}'); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch { return {}; } }
+export function loadNames(key: string | undefined): Names { const n = key ? allNames()[key] : undefined; return n && typeof n === 'object' ? { person1: typeof n.person1 === 'string' ? n.person1 : undefined, person2: typeof n.person2 === 'string' ? n.person2 : undefined } : {}; }
+export function saveNames(key: string | undefined, n: Names): void {
+  if (!key) return;
+  const all = allNames(); delete all[key];
+  if (n.person1 || n.person2) all[key] = { person1: n.person1 || undefined, person2: n.person2 || undefined };
+  const keys = Object.keys(all); for (const k of keys.slice(0, Math.max(0, keys.length - MAX_NAMED))) delete all[k];
+  try { localStorage.setItem(NAMES_KEY, JSON.stringify(all)); } catch { /* storage full or blocked */ }
+}
 
 export async function renderReport(view: HTMLElement, c: ReportCtx) {
   const { t, esc } = c;
@@ -39,13 +58,16 @@ export async function renderReport(view: HTMLElement, c: ReportCtx) {
   loadReportFonts();
   view.innerHTML = `<a href="#/muhurta" class="small">‹ ${t('report.back')}</a><h1>${t('report.title')}</h1><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div>`;
   const family = c.region === 'west' ? 'west' : c.region === 'south' ? 'south' : 'north';
-  const names = loadNames();
+  const names = loadNames(c.reportKey);
   let m: ReportModel;
-  try { m = await c.call('report', { req: c.lastReq, lang: c.lang, family, names }); }
+  try { m = await c.call('report', { req: c.lastReq, lang: c.lang, family, names, monthSystem: c.lastReq.monthSystem }); }
   catch (e: any) { if (c.isCurrent?.() === false) return; view.innerHTML = `<div class="card">Error: ${esc(e.message)}</div>`; return; }
   if (c.isCurrent?.() === false) return;
-  const unlocked = await c.isUnlocked();
-  if (unlocked) c.onFirstFullRender?.({ label: m.cover.event.local, city: m.cover.city });
+  const access = await c.access().catch((): ReportAccess => 'locked');
+  if (c.isCurrent?.() === false) return;
+  const info = { label: m.cover.event.local, city: m.cover.city };
+  const unlocked = access === 'open';
+  if (unlocked) void c.useCredit?.(info); // already paid for: nothing is spent; makes sure it is under My reports
   const tz = m.cover.place.tz;
   const T = (iso: string | null | undefined) => c.fmtTime(iso, tz);
   const TD = (iso: string | null | undefined, ref: string) => c.fmtTimeD(iso, ref, tz);
@@ -191,7 +213,9 @@ export async function renderReport(view: HTMLElement, c: ReportCtx) {
   // The lock card is painted with the report, with a "Loading price…" line; its buy block is filled afterwards
   // (buy-slot.ts): Play Billing inside the Play app, Stripe Checkout on the website (c.webShop). The report never
   // waits for a price lookup.
-  const lockedCard = unlocked ? '' : `<div class="card gold rp-lockcard"><div class="label">${t('report.lockedTitle')}</div><p class="small">${t('report.previewNote')}</p><p class="small"><b>${t('report.fullContains')}:</b> ${t('report.fullList')}</p><div id="rp-buy">${buyLoadingHtml(t)}</div></div>`;
+  const lockedCard = unlocked ? '' : `<div class="card gold rp-lockcard"><div class="label">${t('report.lockedTitle')}</div><p class="small">${t('report.previewNote')}</p><p class="small"><b>${t('report.fullContains')}:</b> ${t('report.fullList')}</p>${access === 'credit'
+    ? `<p class="small">${t('report.creditNote')}</p><button class="btn btn-gold btn-small" id="rp-use-credit" type="button">${t('report.useCredit')}</button>`
+    : `<div id="rp-buy">${buyLoadingHtml(t)}</div>`}</div>`;
   const toolbar = reportToolbar({
     backHref: '#/muhurta', back: t('report.back'), title: t('report.title'), badge: unlocked ? '' : `<span class="pill info">${t('report.preview')}</span>`, download: t('report.download'),
     buttons: `<button class="btn btn-outline btn-small" id="rp-share">${t('report.share')}</button>`,
@@ -211,8 +235,13 @@ export async function renderReport(view: HTMLElement, c: ReportCtx) {
     if (navigator.share) { try { await navigator.share({ title: 'ShubhDate', text }); } catch { /* cancelled */ } }
     else { try { await navigator.clipboard?.writeText(text); c.toast(t('common.copied')); } catch { window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank'); } }
   });
+  view.querySelector<HTMLButtonElement>('#rp-use-credit')?.addEventListener('click', async e => {
+    const b = e.currentTarget as HTMLButtonElement; b.disabled = true;
+    await (c.useCredit?.(info) ?? Promise.resolve(false)).catch(() => false);
+    if (c.isCurrent?.() !== false) void renderReport(view, c); // open now, or (the credit went elsewhere) the buy card
+  });
   const buySlot = view.querySelector<HTMLElement>('#rp-buy');
   if (buySlot) void fillBuySlot({ slot: buySlot, single: 'report_single', singleLabelKey: 'report.buyReport', scopeKey: 'report.scopeNote', back: 'report', t, toast: c.toast, payError: c.payError, webShop: c.webShop, isCurrent: c.isCurrent, onUnlocked: () => { void renderReport(view, c); } });
-  const saveNames = () => { const n1 = (view.querySelector('#rp-n1') as HTMLInputElement).value.trim(), n2 = (view.querySelector('#rp-n2') as HTMLInputElement).value.trim(); localStorage.setItem(NAMES_KEY, JSON.stringify({ person1: n1 || undefined, person2: n2 || undefined })); };
-  for (const id of ['#rp-n1', '#rp-n2']) view.querySelector(id)!.addEventListener('change', () => { saveNames(); renderReport(view, c); });
+  const keepNames = () => { const n1 = (view.querySelector('#rp-n1') as HTMLInputElement).value.trim(), n2 = (view.querySelector('#rp-n2') as HTMLInputElement).value.trim(); saveNames(c.reportKey, { person1: n1 || undefined, person2: n2 || undefined }); };
+  for (const id of ['#rp-n1', '#rp-n2']) view.querySelector(id)!.addEventListener('change', () => { keepNames(); renderReport(view, c); });
 }

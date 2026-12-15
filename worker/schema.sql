@@ -20,7 +20,8 @@ CREATE TABLE IF NOT EXISTS rtdn_events (
   message_id TEXT NOT NULL UNIQUE,         -- Pub/Sub messageId (idempotency)
   notification_type INTEGER,               -- Play notificationType (subscription or one-time)
   purchase_token_hash TEXT,
-  raw TEXT NOT NULL                        -- the decoded DeveloperNotification JSON
+  raw TEXT NOT NULL                        -- the decoded DeveloperNotification JSON, purchase token removed (since Dec 2026; the hash is in purchase_token_hash).
+                                           -- A row is written only after the notification was processed; rows older than 90 days are purged by the cron.
 );
 
 CREATE TABLE IF NOT EXISTS push_subscriptions (
@@ -46,6 +47,6 @@ CREATE TABLE IF NOT EXISTS reminders_sent (
 
 CREATE TABLE IF NOT EXISTS claim_log (
   device_id TEXT NOT NULL,
-  at INTEGER NOT NULL                      -- unix seconds; used only to rate-limit /v1/entitlement/claim
+  at INTEGER NOT NULL                      -- unix seconds; used only to rate-limit purchase calls; rows older than 90 days are purged by the cron
 );
 CREATE INDEX IF NOT EXISTS claim_log_device ON claim_log(device_id, at);

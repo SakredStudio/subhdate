@@ -38,8 +38,8 @@
     "gu": { "Udveg": "ઉદ્વેગ", "Char": "ચલ", "Labh": "લાભ", "Amrit": "અમૃત", "Kaal": "કાળ", "Shubh": "શુભ", "Rog": "રોગ" }
   },
   "planet": {
-    "hi": { "Sun": "सूर्य", "Moon": "चन्द्र", "Mars": "मंगल", "Mercury": "बुध", "Jupiter": "गुरु", "Venus": "शुक्र", "Saturn": "शनि" },
-    "gu": { "Sun": "સૂર્ય", "Moon": "ચંદ્ર", "Mars": "મંગળ", "Mercury": "બુધ", "Jupiter": "ગુરુ", "Venus": "શુક્ર", "Saturn": "શનિ" }
+    "hi": { "Sun": "सूर्य", "Moon": "चन्द्र", "Mars": "मंगल", "Mercury": "बुध", "Jupiter": "गुरु", "Venus": "शुक्र", "Saturn": "शनि", "Rahu": "राहु", "Ketu": "केतु" },
+    "gu": { "Sun": "સૂર્ય", "Moon": "ચંદ્ર", "Mars": "મંગળ", "Mercury": "બુધ", "Jupiter": "ગુરુ", "Venus": "શુક્ર", "Saturn": "શનિ", "Rahu": "રાહુ", "Ketu": "કેતુ" }
   },
   "sanskritVara": ["भानुवासरे", "इन्दुवासरे", "भौमवासरे", "सौम्यवासरे", "गुरुवासरे", "भृगुवासरे", "स्थिरवासरे"],
   "sanskritVaraIast": ["bhānu-vāsare", "indu-vāsare", "bhauma-vāsare", "saumya-vāsare", "guru-vāsare", "bhṛgu-vāsare", "sthira-vāsare"],

@@ -114,7 +114,18 @@ export type KootaId = 'varna' | 'vashya' | 'tara' | 'yoni' | 'grahaMaitri' | 'ga
 /** detail is the English sentence; code + params let the app say it in another language (i18n/milan.json). */
 export interface KootaScore { id: KootaId; name: string; max: number; score: number; bride: string; groom: string; detail: string; code?: string; params?: Record<string, string | number>; table: 'certain' | 'unverified'; }
 export interface MilanNote { code: string; params?: Record<string, string | number>; }
-export interface MoonSide { moonLongitude: number; nakshatra: number; nakshatraName: string; pada: number; rashi: number; rashiName: string; }
+export interface MoonSide {
+  moonLongitude: number; nakshatra: number; nakshatraName: string; pada: number; rashi: number; rashiName: string;
+  /** false when the birth time is unknown: `pada` is then only the pada held longest that day; show `padas` */
+  padaKnown: boolean;
+  /** the padas the Moon can have been in (one when the time is known) */
+  padas: number[];
+}
+/** A koota result that depends on a birth time that was not given (review 2026-12-12 R14). `shown` is what the
+ *  total uses, `other` what it would be in the other case. */
+export interface MilanUncertain { code: 'ekaPadaUnknown' | 'vashyaUnknown'; koota: KootaId; shown: number; other: number; }
+/** The Moon longitudes each person can have: a point when the time is known, the day's range when it is not. */
+export interface MoonRanges { bride?: [number, number] | null; groom?: [number, number] | null; }
 export type Band = 'excellent' | 'very-good' | 'middling' | 'low';
 export interface GunaMilan {
   total: number; max: 36; kootas: KootaScore[];
@@ -125,6 +136,10 @@ export interface GunaMilan {
   notes: string[];
   /** the same notes as codes, one for one (i18n/milan.json) */
   noteItems: MilanNote[];
+  /** parts of the score that a missing birth time leaves open; empty when both times are known */
+  uncertain: MilanUncertain[];
+  /** lowest and highest total the missing birth times allow; [total, total] when nothing is open */
+  totalRange: [number, number];
 }
 export interface Compatibility extends GunaMilan {
   /** unknown birth time and the Moon changed nakshatra or rashi that day, for either person */
@@ -132,9 +147,21 @@ export interface Compatibility extends GunaMilan {
   mangal: { bride: boolean | null; groom: boolean | null; note: string };
 }
 
-function side(lon: number): MoonSide {
+const isRange = (r?: [number, number] | null): r is [number, number] => !!r && r[1] > r[0];
+function side(lon: number, range?: [number, number] | null): MoonSide {
   const nak = nakOf(lon), r = rashiOf(lon);
-  return { moonLongitude: lon, nakshatra: nak, nakshatraName: NAKSHATRA_NAMES[nak - 1], pada: padaOf(lon), rashi: r, rashiName: RASHI_NAMES[r - 1] };
+  const s: MoonSide = { moonLongitude: lon, nakshatra: nak, nakshatraName: NAKSHATRA_NAMES[nak - 1], pada: padaOf(lon), rashi: r, rashiName: RASHI_NAMES[r - 1], padaKnown: true, padas: [padaOf(lon)] };
+  if (isRange(range)) {
+    // the padas of this nakshatra the range touches, and the one it covers most
+    const n0 = (nak - 1) * (360 / 27); const padas: number[] = []; let best = s.pada, bestLen = -1;
+    for (let p = 1; p <= 4; p++) {
+      const len = Math.min(range[1], n0 + p * PADA_SPAN) - Math.max(range[0], n0 + (p - 1) * PADA_SPAN);
+      if (len > 0) padas.push(p);
+      if (len > bestLen) { bestLen = len; best = p; }
+    }
+    s.padaKnown = false; s.pada = best; s.padas = padas.length ? padas : [best];
+  }
+  return s;
 }
 function maitri(a: Graha, b: Graha): number {
   if (a === b) return 5;
@@ -143,17 +170,33 @@ function maitri(a: Graha, b: Graha): number {
   return ({ 'friend+friend': 5, 'friend+neutral': 4, 'neutral+neutral': 3, 'enemy+friend': 1, 'enemy+neutral': 0.5, 'enemy+enemy': 0 } as Record<string, number>)[k];
 }
 
-/** Ashtakoota from the two sidereal (Lahiri) Moon longitudes. Pure; this is what the calculators call. */
-export function gunaMilan(brideMoon: number, groomMoon: number): GunaMilan {
-  const b = side(brideMoon), g = side(groomMoon);
+/** Ashtakoota from the two sidereal (Lahiri) Moon longitudes. Pure; this is what the calculators call.
+ *  `ranges` (optional): for a person whose birth time is unknown, the Moon longitudes the birth day allows (within the
+ *  nakshatra and sign of `brideMoon` / `groomMoon`). Only two rules look at the exact degree: eka-pada and the Vashya
+ *  split of Dhanu and Makara at 15°. When a range leaves either open, eka-pada is not applied (the note gives the
+ *  total if it were) and Vashya shows the lower of its possible scores; both are listed in `uncertain`. */
+export function gunaMilan(brideMoon: number, groomMoon: number, ranges: MoonRanges = {}): GunaMilan {
+  const b = side(brideMoon, ranges.bride), g = side(groomMoon, ranges.groom);
+  const uncertain: MilanUncertain[] = [];
   const k: KootaScore[] = [];
   const T = TABLE_STATUS;
 
   const vb = VARNA_RANK[b.rashi], vg = VARNA_RANK[g.rashi];
   k.push({ id: 'varna', name: 'Varna', max: 1, score: vg >= vb ? 1 : 0, bride: VARNA_NAMES[vb - 1], groom: VARNA_NAMES[vg - 1], detail: 'Full point when the groom\'s varna is the same as or above the bride\'s.', table: T.varna });
 
-  const gb = vashyaGroup(brideMoon), gg = vashyaGroup(groomMoon);
-  k.push({ id: 'vashya', name: 'Vashya', max: 2, score: VASHYA_TABLE[VG.indexOf(gb)][VG.indexOf(gg)], bride: gb, groom: gg, detail: 'Groups of the Moon signs (Dhanu and Makara split at 15°).', table: T.vashya });
+  // the group can only change at 15° inside Dhanu or Makara, so a range's two ends give every group it allows
+  const groupsOf = (lon: number, r?: [number, number] | null): VashyaGroup[] => isRange(r) ? [...new Set([vashyaGroup(r[0]), vashyaGroup(r[1])])] : [vashyaGroup(lon)];
+  let gb = vashyaGroup(brideMoon), gg = vashyaGroup(groomMoon);
+  const vScore = (x: VashyaGroup, y: VashyaGroup) => VASHYA_TABLE[VG.indexOf(x)][VG.indexOf(y)];
+  let vashya = vScore(gb, gg);
+  const vOptions = groupsOf(brideMoon, ranges.bride).flatMap(x => groupsOf(groomMoon, ranges.groom).map(y => ({ x, y, v: vScore(x, y) })));
+  const vMin = Math.min(...vOptions.map(o => o.v)), vMax = Math.max(...vOptions.map(o => o.v));
+  if (vMax > vMin) {
+    const low = vOptions.find(o => o.v === vMin)!;
+    gb = low.x; gg = low.y; vashya = vMin;
+    uncertain.push({ code: 'vashyaUnknown', koota: 'vashya', shown: vMin, other: vMax });
+  }
+  k.push({ id: 'vashya', name: 'Vashya', max: 2, score: vashya, bride: gb, groom: gg, detail: 'Groups of the Moon signs (Dhanu and Makara split at 15°).', table: T.vashya });
 
   const t1 = countFrom(b.nakshatra, g.nakshatra, 27) % 9, t2 = countFrom(g.nakshatra, b.nakshatra, 27) % 9;
   const tara = (TARA_BAD.has(t1) ? 0 : 1.5) + (TARA_BAD.has(t2) ? 0 : 1.5);
@@ -174,7 +217,17 @@ export function gunaMilan(brideMoon: number, groomMoon: number): GunaMilan {
   //    Drik measures the gap between the Moons, not the pada numbers: 41.62° and 44.99° (Rohini p1/p2) score 7+8,
   //    41.64° and 44.96° score 0+0.
   const sameNak = b.nakshatra === g.nakshatra, sameRashi = b.rashi === g.rashi;
-  const ekaPada = sameNak && sameRashi && arc(brideMoon, groomMoon) < PADA_SPAN;
+  let ekaPada = sameNak && sameRashi && arc(brideMoon, groomMoon) < PADA_SPAN;
+  // with an unknown birth time the gap between the Moons is a range: apply eka-pada only when every possible gap is
+  // under one pada, leave it out (and say so) when some are and some are not (review 2026-12-12 R14)
+  let ekaPadaUnknown = false;
+  if (sameNak && sameRashi && (isRange(ranges.bride) || isRange(ranges.groom))) {
+    const [bl, bh] = isRange(ranges.bride) ? ranges.bride : [brideMoon, brideMoon];
+    const [gl, gh] = isRange(ranges.groom) ? ranges.groom : [groomMoon, groomMoon];
+    const minGap = Math.max(0, Math.max(bl, gl) - Math.min(bh, gh)), maxGap = Math.max(bh - gl, gh - bl);
+    ekaPada = maxGap < PADA_SPAN;
+    ekaPadaUnknown = !ekaPada && minGap < PADA_SPAN;
+  }
   const h = countFrom(b.rashi, g.rashi, 12), hBack = countFrom(g.rashi, b.rashi, 12);
   const bhakootBad = [2, 12, 5, 9, 6, 8].includes(h) || ekaPada;
   k.push({ id: 'bhakoot', name: 'Bhakoot', max: 7, score: bhakootBad ? 0 : 7, bride: b.rashiName, groom: g.rashiName,
@@ -192,6 +245,12 @@ export function gunaMilan(brideMoon: number, groomMoon: number): GunaMilan {
   if (nadiCancelled) k[7].code = 'nadiCancelled';
 
   const total = k.reduce((s, x) => s + x.score, 0);
+  // eka-pada would set Bhakoot and Nadi to 0
+  if (ekaPadaUnknown) uncertain.push({ code: 'ekaPadaUnknown', koota: 'bhakoot', shown: k[6].score + k[7].score, other: 0 });
+  const totalRange: [number, number] = [
+    total + uncertain.reduce((s, u) => s + Math.min(0, u.other - u.shown), 0),
+    total + uncertain.reduce((s, u) => s + Math.max(0, u.other - u.shown), 0),
+  ];
   const band: Band = !bhakootBad
     ? (total >= 31 ? 'excellent' : total >= 21 ? 'very-good' : total >= 17 ? 'middling' : 'low')
     : (total >= 26 ? 'very-good' : total >= 21 ? 'middling' : 'low');
@@ -199,7 +258,7 @@ export function gunaMilan(brideMoon: number, groomMoon: number): GunaMilan {
   const notes: string[] = [];
   const noteItems: MilanNote[] = [];
   const add = (code: string, params?: MilanNote['params']) => noteItems.push(params ? { code, params } : { code });
-  if (db === dg) add(ekaPada ? 'ekaPada' : sameNak && !sameRashi ? 'nadiSameNak' : sameRashi && !sameNak ? 'nadiSameRashi' : sameNak ? 'nadiPadaApart' : 'nadiDosha');
+  if (db === dg) add(ekaPada ? 'ekaPada' : ekaPadaUnknown ? 'ekaPadaUnknown' : sameNak && !sameRashi ? 'nadiSameNak' : sameRashi && !sameNak ? 'nadiSameRashi' : sameNak ? 'nadiPadaApart' : 'nadiDosha', ekaPadaUnknown ? { total, alt: totalRange[0] } : undefined);
   if (bhakootBad && !ekaPada) {
     const same = lb === lg, friends = relation(lb, lg) === 'friend' && relation(lg, lb) === 'friend';
     add(same ? 'bhakootCancelledSame' : friends ? 'bhakootCancelledFriends' : 'bhakootDosha', { h, hBack, lb, lg });
@@ -207,6 +266,7 @@ export function gunaMilan(brideMoon: number, groomMoon: number): GunaMilan {
   if (bhakootBad) add('bhakootStrict');
   if (db === dg) {
     if (ekaPada) notes.push('Same nakshatra and Moon sign, with the Moons less than one pada (3°20\') apart: Drik Panchang scores both Bhakoot and Nadi 0 here. Families usually ask a pandit about this one.');
+    else if (ekaPadaUnknown) notes.push(`Same nakshatra and Moon sign, but without both birth times we cannot tell whether the Moons are less than one pada (3°20') apart. If they are, Drik Panchang scores Bhakoot and Nadi 0 and the total is ${totalRange[0]} instead of ${total}. A pandit with the birth times can settle it.`);
     else if (sameNak && !sameRashi) notes.push('Nadi: the nakshatra is the same but the Moon signs differ, so the nadi match is not counted as a dosha (full 8 points, as Drik Panchang scores it).');
     else if (sameRashi && !sameNak) notes.push('Nadi: the Moon sign is the same but the nakshatras differ, so the nadi match is not counted as a dosha (full 8 points, as Drik Panchang scores it).');
     else if (sameNak) notes.push('Nadi: same nakshatra and sign but the Moons are a pada or more apart, so the nadi match is not counted as a dosha (full 8 points, as Drik Panchang scores it).');
@@ -219,13 +279,21 @@ export function gunaMilan(brideMoon: number, groomMoon: number): GunaMilan {
       : `Bhakoot dosha (${h}/${hBack}): the sign lords ${lb} and ${lg} are not friends, so the usual cancellation does not apply.`);
   }
   if (bhakootBad) notes.push('With Bhakoot at 0, Drik Panchang reads the total more strictly: 26–29 very good, 21–25 middling, 20 or less low.');
-  return { total, max: 36, kootas: k, band, bride: b, groom: g, notes, noteItems };
+  const vu = uncertain.find(u => u.code === 'vashyaUnknown');
+  if (vu) {
+    add('vashyaUnknown', { score: vu.shown, alt: vu.other });
+    notes.push(`Vashya: without the birth time we cannot tell on which side of 15° the Moon stood in Dhanu or Makara. Shown is the lower score, ${vu.shown}; the other side gives ${vu.other}.`);
+  }
+  return { total, max: 36, kootas: k, band, bride: b, groom: g, notes, noteItems, uncertain, totalRange };
 }
 
 /** Full compatibility from two births: Guna Milan from the janma Moons, plus Mangal dosha of each (kept separate). */
 export function computeCompatibility(bride: Birth, groom: Birth): Compatibility {
   const jb = janma(bride), jg = janma(groom);
-  const gm = gunaMilan(jb.primary.moonLongitude, jg.primary.moonLongitude);
+  // without a birth time the exact Moon degree is not known: pass the day's range, not one sampled degree (R14)
+  const gm = gunaMilan(jb.primary.moonLongitude, jg.primary.moonLongitude, {
+    bride: jb.birthTimeKnown ? null : jb.primary.moonRange, groom: jg.birthTimeKnown ? null : jg.primary.moonRange,
+  });
   const mb = computeKundali(bride).mangalDosha, mg = computeKundali(groom).mangalDosha;
   const val = (m: typeof mb) => m.present && m.cancellations.length === 0;
   const mangal = {

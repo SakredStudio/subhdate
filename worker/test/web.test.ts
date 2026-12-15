@@ -36,6 +36,10 @@ describe('reading a Checkout Session', () => {
   it('a paid Family plan lasts one year from payment', () => { const v = judgeSession(session({ metadata: { sku: 'family_annual' } }), now); expect(v.ok && v.expiresAt).toBe(now + FAMILY_WEB_SECONDS); });
   it('unpaid and still open', () => expect(judgeSession(session({ payment_status: 'unpaid', status: 'open' }), now)).toEqual({ ok: false, error: 'not_paid' }));
   it('a delayed payment still clearing', () => expect(judgeSession(session({ payment_status: 'unpaid' }), now)).toEqual({ ok: false, error: 'pending' }));
+  it('a 100%-off promotion code: complete with no payment required counts as paid (review B6)', () => {
+    expect(judgeSession(session({ payment_status: 'no_payment_required' }), now)).toMatchObject({ ok: true, sku: 'report_single', dev: DEV });
+    expect(judgeSession(session({ payment_status: 'no_payment_required', status: 'open' }), now)).toEqual({ ok: false, error: 'not_paid' });
+  });
   it("another product's session on the same Stripe account (Sakred Graha)", () => expect(judgeSession({ object: 'checkout.session', payment_status: 'paid', metadata: { order_id: 'g1' } }, now)).toEqual({ ok: false, error: 'not_ours' }));
   it('tampered metadata', () => { expect(judgeSession(session({ metadata: { sku: 'everything' } }), now).ok).toBe(false); expect(judgeSession(session({ metadata: { dev: 'x' } }), now).ok).toBe(false); });
   it('session ids', () => { expect(isSessionId('cs_live_a1B2c3D4e5')).toBe(true); expect(isSessionId('cs_x_123')).toBe(false); expect(isSessionId("cs_test_abc'; DROP")).toBe(false); });
@@ -46,6 +50,10 @@ describe('Stripe events', () => {
   it('full refund -> revoke by payment intent', () => expect(webhookAction({ type: 'charge.refunded', data: { object: { refunded: true, payment_intent: 'pi_1' } } })).toEqual({ kind: 'revoke', orderId: 'pi_1' }));
   it('partial refund keeps the purchase', () => expect(webhookAction({ type: 'charge.refunded', data: { object: { refunded: false, payment_intent: 'pi_1' } } })).toEqual({ kind: 'none' }));
   it('dispute -> revoke', () => expect(webhookAction({ type: 'charge.dispute.created', data: { object: { payment_intent: 'pi_1' } } })).toEqual({ kind: 'revoke', orderId: 'pi_1' }));
+  it('a dispute we win gives the purchase back; a lost one does nothing (review B12)', () => {
+    expect(webhookAction({ type: 'charge.dispute.closed', data: { object: { object: 'dispute', status: 'won', payment_intent: 'pi_1' } } })).toEqual({ kind: 'regrant', orderId: 'pi_1' });
+    expect(webhookAction({ type: 'charge.dispute.closed', data: { object: { object: 'dispute', status: 'lost', payment_intent: 'pi_1' } } })).toEqual({ kind: 'none' });
+  });
   it('anything else is ignored', () => expect(webhookAction({ type: 'customer.created', data: { object: {} } })).toEqual({ kind: 'none' }));
 });
 
@@ -79,6 +87,7 @@ function fakeDb() {
     if (sql.startsWith("SELECT * FROM entitlements WHERE purchase_token_hash = ? AND source = 'stripe'")) return { first: ents.find(e => e.purchase_token_hash === a[0] && e.source === 'stripe') ?? null };
     if (sql.startsWith('SELECT * FROM entitlements WHERE device_id')) return { all: ents.filter(e => e.device_id === a[0]) };
     if (sql.startsWith('UPDATE entitlements SET device_id')) { ents.find(e => e.id === a[1]).device_id = a[0]; return {}; }
+    if (sql.startsWith("UPDATE entitlements SET revoked_at = NULL WHERE order_id = ? AND source = 'stripe'")) { ents.filter(e => e.order_id === a[0] && e.source === 'stripe').forEach(e => { e.revoked_at = null; }); return {}; }
     if (sql.startsWith('UPDATE entitlements SET revoked_at = ? WHERE order_id')) { ents.filter(e => e.order_id === a[1] && e.source === 'stripe' && !e.revoked_at).forEach(e => { e.revoked_at = a[0]; }); return {}; }
     throw new Error(`fakeDb: unexpected SQL: ${sql}`);
   };
@@ -200,6 +209,32 @@ describe('website purchase routes', () => {
     await send({ type: 'charge.refunded', data: { object: { refunded: true, payment_intent: 'pi_1' } } });
     expect(ents[0].revoked_at).toBeGreaterThan(0);
     expect((await call(e, '/v1/entitlement/refresh', { dev: DEV })).status).toBe(404);
+  });
+
+  it('webhook: a dispute locks the purchase, a dispute we win unlocks it again (review B12)', async () => {
+    const { db, ents } = fakeDb(); const e = env(db);
+    const send = async (event: unknown) => { const p = JSON.stringify(event); return call(e, '/stripe/webhook', p, { 'stripe-signature': await signPayload('whsec_x', p) }); };
+    await send({ type: 'checkout.session.completed', data: { object: session() } });
+    await send({ type: 'charge.dispute.created', data: { object: { object: 'dispute', status: 'needs_response', payment_intent: 'pi_1' } } });
+    expect((await call(e, '/v1/entitlement/refresh', { dev: DEV })).status).toBe(404);
+    expect(await (await send({ type: 'charge.dispute.closed', data: { object: { object: 'dispute', status: 'won', payment_intent: 'pi_1' } } })).json()).toEqual({ received: true, regranted: true });
+    expect(ents[0].revoked_at).toBeNull();
+    expect((await call(e, '/v1/entitlement/refresh', { dev: DEV })).status).toBe(200);
+  });
+
+  it('a free (100%-off) checkout is granted by the webhook and by claim (review B6)', async () => {
+    const { db, ents } = fakeDb(); const e = env(db);
+    const p = JSON.stringify({ type: 'checkout.session.completed', data: { object: session({ payment_status: 'no_payment_required', payment_intent: null }) } });
+    expect(await (await call(e, '/stripe/webhook', p, { 'stripe-signature': await signPayload('whsec_x', p) })).json()).toEqual({ received: true, granted: true });
+    expect(ents).toHaveLength(1);
+  });
+
+  it('checkout keeps promotion codes on (the owner decides that separately)', async () => {
+    const { db } = fakeDb(); stripe();
+    let form = '';
+    vi.stubGlobal('fetch', vi.fn(async (_u: string, init?: any) => { form = init.body; return new Response(JSON.stringify({ id: 'cs_test_aaaaaaaa1', url: 'https://checkout.stripe.com/c/pay/cs_test_aaaaaaaa1' }), { status: 200 }); }));
+    await call(env(db), '/v1/web/checkout', { sku: 'report_single', dev: DEV, back: 'report' });
+    expect(form).not.toContain('allow_promotion_codes'); // review B6: no codes from other products
   });
 
   it('rate limit: 20 purchase calls per browser per hour', async () => {

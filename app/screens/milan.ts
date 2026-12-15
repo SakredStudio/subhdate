@@ -8,6 +8,7 @@ import { openManageSubscriptions } from '../billing.ts';
 import type { WebShop } from '../webpay.ts';
 import { fillBuySlot, buyLoadingHtml, type PayErr } from './buy-slot.ts';
 import { nakReading } from './nak-reading.ts';
+import { padaText, milanTotalText, milanRange } from './pada.ts';
 import { loadReportFonts, reportDeck, reportToolbar, mountReport, closeReport, slideTitle, label, heading, kv, list, chunk, licenceRef } from './report-shell.ts';
 
 export interface MilanCity { name: string; lat: number; lon: number; tz: string; region?: string }
@@ -26,8 +27,9 @@ export interface MilanCtx {
   fmtDate?: (iso: string) => string;
   /** asked with this pair's report key (milanKey): a report that already used a credit stays unlocked */
   isUnlocked?: (key: string) => Promise<boolean>;
-  /** called when the full report is opened; main.ts uses a credit the first time and lists it under "My reports" */
-  onFirstFullRender?: (key: string, form: MilanForm) => void;
+  /** called when "Open report" is tapped; main.ts uses a credit the first time and lists it under "My reports".
+   *  Resolves false when no credit is left (the report must not open). */
+  onFirstFullRender?: (key: string, form: MilanForm) => Promise<boolean> | boolean | void;
   /** the website's Stripe checkout; resolves null while it is not set up, rejects when its prices could not be loaded or this is the Play app */
   webShop?: () => Promise<WebShop | null>;
   /** the error sheet that stays (a failed purchase or confirmation) */
@@ -73,9 +75,10 @@ export function milanKey(f: MilanForm): string {
   return `milan|${one(f.bride)}|${one(f.groom)}`;
 }
 
-/** Plain text for WhatsApp / copy. */
-export function shareText(total: number, bandLabel: string, t: MilanCtx['t']): string {
-  return t('milan.shareText', { score: String(total), band: bandLabel, url: 'https://shubhdate.sakredstudio.ca/#/milan' });
+/** Plain text for WhatsApp / copy. `range`: the lowest and highest total missing birth times allow (R14). */
+export function shareText(total: number, bandLabel: string, t: MilanCtx['t'], range?: [number, number] | null): string {
+  const text = t('milan.shareText', { score: String(total), band: bandLabel, url: 'https://shubhdate.sakredstudio.ca/#/milan' });
+  return range ? `${text}\n${t('milan.shareRange', { min: String(range[0]), max: String(range[1]) })}` : text;
 }
 
 const fmtPts = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
@@ -171,7 +174,9 @@ export function renderMilan(view: HTMLElement, c: MilanCtx) {
 async function renderResult(out: HTMLElement, form: MilanForm, r: any, c: MilanCtx) {
   const { t, esc } = c;
   const bandLabel = t('milan.band.' + r.band);
-  const moon = (s: any) => `${esc(s.nakshatraLabel)} · ${t('naam.pada')} ${s.pada} · ${esc(s.rashiLabel)}`;
+  // with no birth time the pada is not known: list the padas the Moon touched, never one as fact (R14)
+  const moon = (s: any) => `${esc(s.nakshatraLabel)} · ${esc(padaText(s, t))} · ${esc(s.rashiLabel)}`;
+  const range = milanRange(r);
   const mangal = (v: boolean | null) => v === null ? t('milan.mangalUnknown') : v ? t('milan.mangalYes') : t('milan.mangalNo');
   const rows = r.kootas.map((k: any) => `<details class="milan-koota">
       <summary><span class="milan-kname">${esc(k.name)}</span><span class="small muted milan-kvals">${esc(k.bride)} · ${esc(k.groom)}</span><b class="milan-kpts ${k.score === 0 ? 'zero' : k.score === k.max ? 'full' : ''}">${fmtPts(k.score)}/${k.max}</b></summary>
@@ -181,13 +186,15 @@ async function renderResult(out: HTMLElement, form: MilanForm, r: any, c: MilanC
     <div class="card gold milan-hero">
       <div class="label">${t('milan.score')}</div>
       <div class="milan-total"><b>${fmtPts(r.total)}</b><span>/ 36</span></div>
+      ${range ? `<p class="small milan-range">${esc(milanTotalText(r, t, fmtPts))}</p>` : ''}
       <div class="milan-band band-${esc(r.band)}">${esc(bandLabel)}</div>
       <div class="row"><span class="k">👰 ${t('milan.bride')}</span><span class="v">${moon(r.bride)}</span></div>
       <div class="row"><span class="k">🤵 ${t('milan.groom')}</span><span class="v">${moon(r.groom)}</span></div>
       <div class="row" style="border:0;gap:8px;justify-content:flex-start;margin-top:8px"><button class="btn btn-gold btn-small" id="m-share" type="button">${t('milan.share')}</button></div>
     </div>
     <div class="card"><div class="label">${t('milan.kootas')}</div><p class="small muted">${t('milan.tapKoota')}</p>${rows}
-      <div class="milan-koota milan-sum"><span class="milan-kname">${t('milan.total')}</span><b class="milan-kpts">${fmtPts(r.total)}/36</b></div></div>
+      <div class="milan-koota milan-sum"><span class="milan-kname">${t('milan.total')}</span><b class="milan-kpts">${fmtPts(r.total)}/36</b></div>
+      ${range ? `<p class="small muted">${esc(milanTotalText(r, t, fmtPts))}</p>` : ''}</div>
     <div class="card"><div class="label">${t('milan.notes')}</div>
       ${r.notes.length ? `<ul class="small milan-notes">${r.notes.map((n: string) => `<li>${esc(n)}</li>`).join('')}</ul>` : `<p class="small">${t('milan.noNotes')}</p>`}
     </div>
@@ -200,7 +207,7 @@ async function renderResult(out: HTMLElement, form: MilanForm, r: any, c: MilanC
     <p class="small dim">${t('milan.method')}</p>
     <p class="small muted">${t('milan.disclaimer')}</p>`;
   out.querySelector('#m-share')!.addEventListener('click', async () => {
-    const text = shareText(r.total, bandLabel, t);
+    const text = shareText(r.total, bandLabel, t, range);
     const nav: any = navigator;
     try {
       if (nav.share) await nav.share({ text });
@@ -222,7 +229,14 @@ async function reportCard(out: HTMLElement, form: MilanForm, r: any, c: MilanCtx
   if (!slot) return;
   slot.innerHTML = `<div class="card ${unlocked ? '' : 'gold'}"><div class="label">📄 ${t('milan.report')}</div><p class="small">${t('milan.reportIntro')}</p>
     ${unlocked ? `<button class="btn btn-gold" id="m-report" type="button">📄 ${t('naam.openReport')}</button>${ent?.entitlement.sku === 'family_annual' && ent.entitlement.source === 'play' ? `<p class="small muted"><a href="#" id="m-manage">${t('settings.manageSub')}</a></p>` : ''}` : `<div id="m-buy-slot">${buyLoadingHtml(t)}</div>`}</div>`;
-  slot.querySelector('#m-report')?.addEventListener('click', () => { c.onFirstFullRender?.(key, form); renderMilanReport(form, r, c); });
+  // The credit is spent here, on the tap, and the report opens only if it really was (another tab may have used the
+  // last credit since this card was painted): otherwise the card is painted again, locked. Review B10 item 14.
+  slot.querySelector('#m-report')?.addEventListener('click', async e => {
+    (e.currentTarget as HTMLButtonElement).disabled = true;
+    const ok = (await Promise.resolve(c.onFirstFullRender?.(key, form)).catch(() => false)) !== false;
+    if (c.isCurrent?.() === false) return;
+    if (ok) renderMilanReport(form, r, c); else void reportCard(out, form, r, c);
+  });
   slot.querySelector('#m-manage')?.addEventListener('click', e => { e.preventDefault(); openManageSubscriptions(); });
   const buySlot = slot.querySelector<HTMLElement>('#m-buy-slot');
   if (buySlot) void fillBuySlot({ slot: buySlot, single: 'report_single', singleLabelKey: 'milan.buy', scopeKey: 'milan.scopeNote', back: 'milan', t, toast: c.toast, payError: c.payError, webShop: c.webShop, isCurrent: c.isCurrent, onUnlocked: () => { void reportCard(out, form, r, c); } });
@@ -240,13 +254,15 @@ function renderMilanReport(form: MilanForm, r: any, c: MilanCtx) {
   const bandLabel = t('milan.band.' + r.band);
   const both = form.bride.city.name === form.groom.city.name ? esc(form.bride.city.name) : `${esc(form.bride.city.name)} · ${esc(form.groom.city.name)}`;
   const deck = reportDeck({ base: c.base ?? './', brand: `ShubhDate · ${esc(t('milan.reportTitle'))}`, subject: both, note: esc(t('milan.privacy')), licence: esc(t('report.licence', { ref: licenceRef(getDeviceId()) })) });
-  const moonLine = (s: any) => `${esc(s.nakshatraLabel)} · ${t('naam.pada')} ${s.pada}`;
+  const moonLine = (s: any) => `${esc(s.nakshatraLabel)} · ${esc(padaText(s, t))}`;
+  // the total with the range missing birth times allow, e.g. "36, or 21–36 depending on birth times" (R14)
+  const totalLine = milanRange(r) ? esc(milanTotalText(r, t, fmtPts)) : `${fmtPts(r.total)} / 36`;
   const mangal = (v: boolean | null) => v === null ? t('milan.mangalUnknown') : v ? t('milan.mangalYes') : t('milan.mangalNo');
   const genAt = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date());
 
   const cover = deck.cover({
     kicker: esc(t('milan.reportTitle')), title: `${fmtPts(r.total)}<span class="rp-muted"> / 36</span>`,
-    sub: esc(bandLabel),
+    sub: milanRange(r) ? `${esc(bandLabel)} · ${totalLine}` : esc(bandLabel),
     forLine: `<span class="rp-nb">👰 ${moonLine(r.bride)}</span> · <span class="rp-nb">🤵 ${moonLine(r.groom)}</span>`,
     facts: [
       [t('milan.bride'), esc(fmtDate(form.bride.date))],
@@ -263,8 +279,8 @@ function renderMilanReport(form: MilanForm, r: any, c: MilanCtx) {
     const p = form[s], m = r[s];
     return `<div class="rp-col top">${heading(`${s === 'bride' ? '👰' : '🤵'} ${t('milan.' + s)}`)}<div>
       ${kv(t('naam.dob'), esc(fmtDate(p.date)))}${kv(t('naam.tob'), esc(p.unk || !p.time ? t('naam.timeUnknown') : p.time))}${kv(t('naam.city'), esc(p.city.name))}
-      ${kv(t('naam.janma'), `${esc(m.nakshatraLabel)} · ${t('naam.pada')} ${m.pada}`)}${kv(t('naam.rashi'), esc(m.rashiLabel))}
-      ${kv(t('naam.moonAt'), `${Number(m.moonLongitude).toFixed(4)}° (Lahiri)`)}${kv(t('milan.mangal'), esc(mangal(r.mangal[s])))}</div></div>`;
+      ${kv(t('naam.janma'), `${esc(m.nakshatraLabel)} · ${esc(padaText(m, t))}`)}${kv(t('naam.rashi'), esc(m.rashiLabel))}
+      ${m.padaKnown === false ? '' : kv(t('naam.moonAt'), `${Number(m.moonLongitude).toFixed(4)}° (Lahiri)`)}${kv(t('milan.mangal'), esc(mangal(r.mangal[s])))}</div></div>`;
   };
   const births = deck.slide('rp-s-milan-births', `${slideTitle(t('milan.rp.births'), r.ambiguous ? esc(t('milan.ambiguous')) : undefined)}<div class="rp-cols">${person('bride')}${person('groom')}</div>`);
 
@@ -279,13 +295,13 @@ function renderMilanReport(form: MilanForm, r: any, c: MilanCtx) {
   const bar = (k: any) => `<span class="rp-kbar" aria-hidden="true"><i style="width:${Math.round(k.score / k.max * 100)}%"></i></span>`;
   const glanceItem = (k: any) => `<b>${esc(k.name)}</b> · ${fmtPts(k.score)} / ${k.max}${bar(k)}<span class="rp-small rp-muted">${esc(t('milan.k.' + k.id))}</span>`;
   const strong = r.kootas.filter((k: any) => k.score / k.max >= 0.75), weak = r.kootas.filter((k: any) => k.score / k.max < 0.5);
-  const glance = deck.slide('rp-s-milan-glance', `${slideTitle(t('milan.rp.glance'), `${fmtPts(r.total)} / 36 · ${esc(bandLabel)}`)}
+  const glance = deck.slide('rp-s-milan-glance', `${slideTitle(t('milan.rp.glance'), `${totalLine} · ${esc(bandLabel)}`)}
     <div class="rp-cols"><div class="rp-col top">${heading(t('milan.rp.strong'))}${strong.length ? list(strong.map(glanceItem), 'keep') : `<p>${t('milan.rp.noneStrong')}</p>`}</div>
     <div class="rp-col top">${heading(t('milan.rp.discuss'))}${weak.length ? list(weak.map(glanceItem), 'avoid') : `<p>${t('milan.rp.noneDiscuss')}</p>`}</div></div>`);
 
   // The score in one table (what each koota reads is on the "explained" slides), then the scale.
   const rows = r.kootas.map((k: any) => `<tr class="${k.score === 0 ? 'flag' : ''}"><td><b>${esc(k.name)}</b>${bar(k)}</td><td>${esc(k.bride)}</td><td>${esc(k.groom)}</td><td class="num ${k.score === 0 ? 'neg' : ''}">${fmtPts(k.score)} / ${k.max}</td></tr>`).join('');
-  const table = deck.slide('rp-s-milan-table', `${slideTitle(t('milan.kootas'), `${fmtPts(r.total)} / 36 · ${esc(bandLabel)}`)}
+  const table = deck.slide('rp-s-milan-table', `${slideTitle(t('milan.kootas'), `${totalLine} · ${esc(bandLabel)}`)}
     <table class="rp-table"><thead><tr><th>${t('milan.rp.koota')}</th><th>${t('milan.bride')}</th><th>${t('milan.groom')}</th><th class="num">${t('milan.rp.points')}</th></tr></thead>
     <tbody>${rows}<tr><td><b>${t('milan.total')}</b></td><td></td><td></td><td class="num"><b>${fmtPts(r.total)} / 36</b></td></tr></tbody></table>
     <p class="rp-small rp-muted">${t('milan.rp.scale')}</p>`);

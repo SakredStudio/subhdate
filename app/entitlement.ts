@@ -32,6 +32,8 @@ export function getDeviceId(): string {
   if (!id) { id = crypto.randomUUID(); localStorage.setItem(DEV_KEY, id); }
   return id;
 }
+/** This browser's device id if it has one; never creates one. null when there is none or storage is blocked. */
+function storedDeviceId(): string | null { try { return globalThis.localStorage?.getItem(DEV_KEY) ?? null; } catch { return null; } }
 
 // ---- base64url + JWS (ES256) ----
 const b64u = {
@@ -75,14 +77,45 @@ const S = (): EntitlementStore => store ?? { async get(k) { return mem.get(k); }
 const CACHE_KEY = 'entitlement|v1';
 const CONSUMED_KEY = 'entitlement|consumed|v1';
 export interface CachedEntitlement { jws: string; payload: Entitlement; cachedAt: number; }
-export async function cacheEntitlement(jws: string, payload: Entitlement): Promise<void> { await S().set(CACHE_KEY, { jws, payload, cachedAt: Date.now() } as CachedEntitlement); }
+export async function cacheEntitlement(jws: string, payload: Entitlement): Promise<void> {
+  await S().set(CACHE_KEY, { jws, payload, cachedAt: Date.now() } as CachedEntitlement);
+  // A token with fewer credits than this device has used (a refund): the token says how many credits are left, not
+  // which purchase was refunded, so the reports used last are dropped from the consumed list (they lock). The next
+  // purchase then unlocks whatever report the buyer opens, instead of only re-opening the one that locked.
+  // Review 12 Dec 2026, B10 item 15. A Family plan token carries no credits and leaves the list alone.
+  if (payload.sku === 'family_annual') return;
+  await exclusive(async () => {
+    const consumed: string[] = (await S().get(CONSUMED_KEY)) ?? [];
+    const kept = pruneConsumed(consumed, payload);
+    if (kept.length !== consumed.length) await S().set(CONSUMED_KEY, kept);
+  });
+}
+/** The consumed list cut to what the token still pays for: per kind, the first `credits` keys, in the order used. */
+export function pruneConsumed(consumed: string[], e: Entitlement): string[] {
+  const seen: Record<string, number> = {};
+  return consumed.filter(k => { const kind = kindOf(k); seen[kind] = (seen[kind] ?? 0) + 1; return seen[kind] <= totalCredits(e, kind); });
+}
+/** Runs `fn` alone: one at a time in this tab, and (where the browser has Web Locks) one at a time across tabs, so
+ *  two tabs cannot both read "one credit left" and both spend it (review 12 Dec 2026, B10 item 14). */
+let chain: Promise<unknown> = Promise.resolve();
+function exclusive<T>(fn: () => Promise<T>): Promise<T> {
+  const locks = (globalThis as any).navigator?.locks;
+  const run = (): Promise<T> => locks?.request ? locks.request('shubhdate-entitlement', () => fn()) : fn();
+  const p = chain.then(run, run);
+  chain = p.catch(() => null);
+  return p;
+}
 export async function clearEntitlement(): Promise<void> { await S().set(CACHE_KEY, null); await S().set(CONSUMED_KEY, null); }
-/** The cached entitlement if it is still honoured: signature valid, not expired, and within 7 days of `iat` (or online for a refresh). */
+/** The cached entitlement if it is still honoured: signature valid, issued to THIS device, not expired. `stale` = more
+ *  than 7 days past `iat`: a stale token keeps a report it already paid for open, but cannot spend an unused credit
+ *  until a refresh succeeds (so a refund that never reached the phone does not keep buying reports). A token copied
+ *  from another browser (its `dev` is not this browser's device id) is not honoured (review 12 Dec 2026, B8). */
 export async function loadEntitlement(now = Date.now(), jwk: JsonWebKey | null = ENTITLEMENT_PUBLIC_KEY_JWK): Promise<{ entitlement: Entitlement; stale: boolean } | null> {
   const c = (await S().get(CACHE_KEY)) as CachedEntitlement | null | undefined;
   if (!c?.jws) return null;
   const p = await verifyToken(c.jws, jwk);
   if (!p) return null;
+  if (p.dev !== storedDeviceId()) return null;
   const nowS = Math.floor(now / 1000);
   if (p.exp <= nowS) return null;
   const stale = nowS - p.iat > OFFLINE_GRACE_SECONDS;
@@ -110,6 +143,7 @@ export async function isEntitled(sku: Sku | Sku[], now = Date.now(), jwk: JsonWe
   const e = r.entitlement;
   if (e.sku === 'family_annual') return true;
   if (want.includes('shagun_pro') && (e.shagun || e.sku === 'shagun_pro')) return true;
+  if (r.stale) return false; // an unused credit is spent only on a token refreshed in the last 7 days
   const consumed: string[] = (await S().get(CONSUMED_KEY)) ?? [];
   for (const w of want) if (w !== 'family_annual' && w !== 'shagun_pro' && creditsLeft(e, w, consumed) > 0) return true;
   return false;
@@ -122,21 +156,33 @@ const totalCredits = (e: Entitlement, kind: Sku): number => kind === 'naam_repor
 function creditsLeft(e: Entitlement, kind: Sku, consumed: string[]): number {
   return totalCredits(e, kind) - consumed.filter(k => kindOf(k) === kind).length;
 }
-/** May this exact report be shown in full? Yes with the family plan; yes when this report already used a credit
- *  (it stays unlocked on every later render, as long as the token is still honoured and still carries that credit:
- *  after a refund the Worker's token has fewer credits and the most recently unlocked report locks again);
- *  otherwise only while an unused credit of its kind is left. */
-export async function isReportUnlocked(reportKey: string, now = Date.now(), jwk: JsonWebKey | null = ENTITLEMENT_PUBLIC_KEY_JWK): Promise<boolean> {
-  if (IS_PLACEHOLDER(jwk as any) && jwk == null) return false;
+/** How this exact report stands: 'open' = the family plan, or this report already used a credit (it stays open on
+ *  every later render while the token still carries that credit; after a refund the Worker's token has fewer credits
+ *  and the most recently unlocked report locks again, see cacheEntitlement); 'credit' = not paid for yet, but an
+ *  unused credit of its kind is left (the screen asks before spending it); 'locked' = neither. */
+export type ReportAccess = 'open' | 'credit' | 'locked';
+export async function reportAccess(reportKey: string, now = Date.now(), jwk: JsonWebKey | null = ENTITLEMENT_PUBLIC_KEY_JWK): Promise<ReportAccess> {
+  if (IS_PLACEHOLDER(jwk as any) && jwk == null) return 'locked';
   const r = await loadEntitlement(now, jwk);
-  if (!r) return false;
+  if (!r) return 'locked';
   const e = r.entitlement;
-  if (e.sku === 'family_annual') return true;
+  if (e.sku === 'family_annual') return 'open';
   const kind = kindOf(reportKey);
   const mine = ((await S().get(CONSUMED_KEY)) as string[] | null ?? []).filter(k => kindOf(k) === kind);
   const at = reportKey ? mine.indexOf(reportKey) : -1;
-  if (at >= 0) return at < totalCredits(e, kind);
-  return totalCredits(e, kind) - mine.length > 0;
+  if (at >= 0) return at < totalCredits(e, kind) ? 'open' : 'locked';
+  return reportKey && !r.stale && totalCredits(e, kind) - mine.length > 0 ? 'credit' : 'locked';
+}
+/** May this exact report be shown in full (already paid for, or an unused credit may pay for it)? */
+export async function isReportUnlocked(reportKey: string, now = Date.now(), jwk: JsonWebKey | null = ENTITLEMENT_PUBLIC_KEY_JWK): Promise<boolean> {
+  return (await reportAccess(reportKey, now, jwk)) !== 'locked';
+}
+/** Unused credits left on this device, per kind (what Settings shows). null without a token or with the Family plan. */
+export async function creditsRemaining(now = Date.now(), jwk: JsonWebKey | null = ENTITLEMENT_PUBLIC_KEY_JWK): Promise<{ report: number; naam: number } | null> {
+  const r = await loadEntitlement(now, jwk);
+  if (!r || r.entitlement.sku === 'family_annual') return null;
+  const consumed: string[] = (await S().get(CONSUMED_KEY)) ?? [];
+  return { report: Math.max(0, creditsLeft(r.entitlement, 'report_single', consumed)), naam: Math.max(0, creditsLeft(r.entitlement, 'naam_report', consumed)) };
 }
 
 // ---- "My reports": what each used credit paid for, so the report can be opened again (same store as the token) ----
@@ -165,18 +211,29 @@ async function rememberReport(reportKey: string, meta: MyReportMeta, now: number
   const item: MyReport = { key: reportKey, kind: kindOf(reportKey) === 'naam_report' ? 'naam' : reportKey.startsWith('milan|') ? 'milan' : 'muhurta', req: meta.req, label: meta.label, city: meta.city, createdAt: new Date(now).toISOString() };
   await S().set(REPORTS_KEY, [item, ...list].slice(0, MAX_REPORTS));
 }
-/** Consume one credit of the given kind when its full report is first rendered. Family plan is unlimited (no-op).
- *  Local bookkeeping only; the Worker's refresh endpoint is the source of truth. Namakarana keys start with 'naam|'.
- *  With `meta`, the report is also written to "My reports" (once), so it can be found and opened again later. */
+/** Consume one credit of the given kind when its full report is first opened. Family plan is unlimited (nothing is
+ *  consumed, but the report is still listed). Local bookkeeping only; the Worker's refresh endpoint is the source of
+ *  truth. Namakarana keys start with 'naam|'. With `meta`, the report is also written to "My reports" (once), so it
+ *  can be found and opened again later. The read and the write happen as one step (exclusive): two tabs cannot both
+ *  spend the last credit. A stale token (see loadEntitlement) cannot spend an unused credit.
+ *  true = this report may be shown in full now; false = it may not (no credit left): do not show it. */
 export async function consumeReport(reportKey: string, now = Date.now(), jwk: JsonWebKey | null = ENTITLEMENT_PUBLIC_KEY_JWK, meta?: MyReportMeta): Promise<boolean> {
-  const r = await loadEntitlement(now, jwk); if (!r) return false;
-  if (r.entitlement.sku === 'family_annual') return true;
-  if (!reportKey) return false;
-  const consumed: string[] = (await S().get(CONSUMED_KEY)) ?? [];
-  if (!consumed.includes(reportKey)) {
-    if (creditsLeft(r.entitlement, kindOf(reportKey), consumed) <= 0) return false;
-    await S().set(CONSUMED_KEY, [...consumed, reportKey]);
-  }
-  if (meta) await rememberReport(reportKey, meta, now).catch(() => null); // already paid for this exact report: make sure it is listed
-  return true;
+  return exclusive(async () => {
+    const r = await loadEntitlement(now, jwk); if (!r) return false;
+    if (!reportKey) return r.entitlement.sku === 'family_annual';
+    if (r.entitlement.sku !== 'family_annual') {
+      const consumed: string[] = (await S().get(CONSUMED_KEY)) ?? [];
+      const kind = kindOf(reportKey);
+      const at = consumed.filter(k => kindOf(k) === kind).indexOf(reportKey);
+      if (at >= 0) { if (at >= totalCredits(r.entitlement, kind)) return false; }
+      else {
+        if (r.stale || creditsLeft(r.entitlement, kind, consumed) <= 0) return false;
+        await S().set(CONSUMED_KEY, [...consumed, reportKey]);
+      }
+    }
+    // Listed under "My reports" also with the Family plan (review B10 item 45): the reports it opened can be found
+    // again, and there is a record for the Family refund rule ("not yet opened a full report").
+    if (meta) await rememberReport(reportKey, meta, now).catch(() => null);
+    return true;
+  });
 }

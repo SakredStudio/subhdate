@@ -33,7 +33,9 @@ export async function createCheckoutSession(env: StripeEnv, inp: CheckoutInput, 
     client_reference_id: inp.clientRef,
     metadata: inp.metadata,
     payment_intent_data: { description: inp.description, metadata: inp.metadata },
-    allow_promotion_codes: 'true',
+    // No promotion codes (owner's decision, 15 Dec 2026, review B6): codes on this shared Stripe account are made for
+    // other products (Graha, Brassline) and would discount ShubhDate too. To offer ShubhDate codes later, make them
+    // product-limited first, then add allow_promotion_codes back. A 100%-off session still counts as paid (web.ts).
     // Stripe Tax (on since 2026-11-15, GST/HST 78394 9373 RT0001): adds GST/HST for Canadian buyers by province,
     // nothing outside Canada. Prices are tax-exclusive (account default).
     automatic_tax: { enabled: 'true' },

@@ -6,6 +6,7 @@
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { scoreDay, loadPack } from '../../engine/muhurta.ts';
 import { term } from '../../engine/explain.ts';
+import { FREE_FAQ, PLACE, PLACE_LINE } from './page-copy.ts';
 
 const YEAR = 2027;
 const DELHI = { lat: 28.6139, lon: 77.209, tz: 'Asia/Kolkata', name: 'New Delhi' };
@@ -62,8 +63,8 @@ const afterChaturmas = byMonth(11)[0];
 // ---------------------------------------------------------------- copy ----------------------------------------------------
 const C: Record<L, any> = {
   en: {
-    title: `Griha Pravesh Muhurat ${YEAR}: All Shubh House-Warming Dates | ShubhDate`,
-    desc: `All ${n} griha pravesh muhurat dates for ${YEAR}, month by month, with nakshatra and tithi. No dates July to early November. Free times for your own city.`,
+    title: `Griha Pravesh Muhurat ${YEAR}: All Shubh House-Warming Dates, ${PLACE.en} | ShubhDate`,
+    desc: `All ${n} griha pravesh muhurat dates for ${YEAR} in ${PLACE.en}, month by month, with nakshatra and tithi. No dates July to early November.`,
     h1: `Griha pravesh muhurat ${YEAR}: every shubh date to enter a new home`,
     scripts: `<a href="../hi/griha-pravesh-muhurat-2027/" hreflang="hi" lang="hi">गृह प्रवेश मुहूर्त 2027: हिंदी में पढ़ें</a> · <a href="../gu/griha-pravesh-muhurat-2027/" hreflang="gu" lang="gu">ગૃહ પ્રવેશ મુહૂર્ત 2027: ગુજરાતીમાં વાંચો</a>`,
     lead: `<b>${n} griha pravesh days</b> in ${YEAR}, each with its nakshatra and tithi. Every date here is one that ShubhDate's muhurta engine and Drik Panchang <b>both</b> list for entering a new home (New Delhi). There are <b>no dates from July to early November</b>, and none during Kharmas.`,
@@ -72,7 +73,7 @@ const C: Record<L, any> = {
     glance: `${YEAR} at a glance`, glanceSub: 'Griha pravesh days per month',
     none: 'none',
     monthH: (m: number) => `Griha pravesh muhurat ${MONTHS.en[m - 1]} ${YEAR}`,
-    cols: ['Date', 'Nakshatra', 'Tithi'],
+    cols: ['Date (New Delhi)', 'Nakshatra', 'Tithi'],
     timesFor: (m: number) => `Times for your city in ${MONTHS.en[m - 1]} ›`,
     monthIntro: (m: number, k: number) => `${k} griha pravesh ${k === 1 ? 'day' : 'days'} in ${MONTHS.en[m - 1]} ${YEAR}.`,
     noneH: 'Months with no griha pravesh dates',
@@ -106,15 +107,15 @@ const C: Record<L, any> = {
       [`Is there a griha pravesh muhurat in July, August, September or October ${YEAR}?`, `No. Ashadha and then Chaturmas (14 July to 10 November) are not used for entering a new home, and Venus is set for part of that time.`],
       [`Can I do griha pravesh on a Saturday?`, `Drik Panchang allows Saturday and so does ShubhDate, though some families in North India skip it. Sunday and Tuesday are never used.`],
       [`Is there a griha pravesh muhurat in Kharmas?`, `No. While the Sun is in Dhanu or Meena, no new home is entered. In ${YEAR} Kharmas ends on 14 January, runs from 15 March to 14 April, and starts again on 16 December.`],
-      [`Is ShubhDate free?`, `Yes. The dates, the window times for your city and the reasons are free, with no account. Only the printable Muhurta Report is paid.`],
+      FREE_FAQ.en,
     ],
     footer: `ShubhDate by Sakred Studio (17899181 CANADA INC.), Toronto. Also in ShubhDate: daily panchang, kundli matching, vivah muhurat and <a href="../baby-names/">baby names by nakshatra</a>.`,
     footLinks: `<a href="../">Open ShubhDate</a> · <a href="../hi/griha-pravesh-muhurat-2027/" hreflang="hi" lang="hi">हिंदी</a> · <a href="../gu/griha-pravesh-muhurat-2027/" hreflang="gu" lang="gu">ગુજરાતી</a> · <a href="../privacy.html">Privacy</a> · <a href="../refunds.html">Refunds</a>`,
     appName: `ShubhDate griha pravesh muhurta (${YEAR})`,
   },
   hi: {
-    title: `गृह प्रवेश मुहूर्त ${YEAR}: महीने के अनुसार सभी शुभ तिथियाँ | ShubhDate`,
-    desc: `${YEAR} की सभी ${n} गृह प्रवेश मुहूर्त तिथियाँ, नक्षत्र और तिथि के साथ, महीने के अनुसार। जुलाई से नवंबर की शुरुआत तक कोई मुहूर्त नहीं। अपने शहर का समय मुफ़्त देखें।`,
+    title: `गृह प्रवेश मुहूर्त ${YEAR}: महीने के अनुसार सभी शुभ तिथियाँ, ${PLACE.hi} | ShubhDate`,
+    desc: `${PLACE.hi} के लिए ${YEAR} की सभी ${n} गृह प्रवेश मुहूर्त तिथियाँ, नक्षत्र और तिथि के साथ, महीने के अनुसार। जुलाई से नवंबर की शुरुआत तक कोई मुहूर्त नहीं।`,
     h1: `गृह प्रवेश मुहूर्त ${YEAR}: नए घर में प्रवेश की हर शुभ तिथि`,
     scripts: `<a href="../../griha-pravesh-muhurat-2027/" hreflang="en" lang="en">Griha pravesh muhurat 2027 in English</a> · <a href="../../gu/griha-pravesh-muhurat-2027/" hreflang="gu" lang="gu">ગૃહ પ્રવેશ મુહૂર્ત 2027: ગુજરાતીમાં વાંચો</a>`,
     lead: `${YEAR} में <b>गृह प्रवेश के ${n} दिन</b>, हर एक का नक्षत्र और तिथि। यहाँ हर तिथि ऐसी है जिसे ShubhDate का मुहूर्त इंजन और दृक पंचांग <b>दोनों</b> नए घर में प्रवेश के लिए बताते हैं (नई दिल्ली)। <b>जुलाई से नवंबर की शुरुआत तक</b> और खरमास में कोई मुहूर्त नहीं है।`,
@@ -123,8 +124,8 @@ const C: Record<L, any> = {
     glance: `${YEAR} एक नज़र में`, glanceSub: 'हर महीने गृह प्रवेश के दिन',
     none: 'कोई नहीं',
     monthH: (m: number) => `${MONTHS.hi[m - 1]} ${YEAR} गृह प्रवेश मुहूर्त`,
-    cols: ['तारीख', 'नक्षत्र', 'तिथि'],
-    timesFor: (m: number) => `${MONTHS.hi[m - 1]} में अपने शहर का समय ›`,
+    cols: ['तारीख (नई दिल्ली)', 'नक्षत्र', 'तिथि'],
+    timesFor: (m: number) => `${MONTHS.hi[m - 1]} में अपने शहर के मुहूर्त ›`,
     monthIntro: (m: number, k: number) => `${MONTHS.hi[m - 1]} ${YEAR} में गृह प्रवेश के ${k} दिन।`,
     noneH: 'जिन महीनों में गृह प्रवेश मुहूर्त नहीं है',
     noneList: [
@@ -157,15 +158,15 @@ const C: Record<L, any> = {
       [`क्या जुलाई, अगस्त, सितंबर या अक्टूबर ${YEAR} में गृह प्रवेश मुहूर्त है?`, `नहीं। आषाढ़ और फिर चातुर्मास (14 जुलाई से 10 नवंबर) में नए घर में प्रवेश नहीं होता, और इस दौरान कुछ समय शुक्र अस्त भी है।`],
       [`क्या शनिवार को गृह प्रवेश कर सकते हैं?`, `दृक पंचांग शनिवार को मानता है और ShubhDate भी, हालाँकि उत्तर भारत में कुछ परिवार इसे छोड़ते हैं। रविवार और मंगलवार कभी नहीं।`],
       [`क्या खरमास में गृह प्रवेश मुहूर्त होता है?`, `नहीं। जब सूर्य धनु या मीन में हो, नए घर में प्रवेश नहीं होता। ${YEAR} में खरमास 14 जनवरी को खत्म होता है, 15 मार्च से 14 अप्रैल तक रहता है, और 16 दिसंबर से फिर शुरू होता है।`],
-      [`क्या ShubhDate मुफ़्त है?`, `हाँ। तिथियाँ, आपके शहर का समय और कारण मुफ़्त हैं, बिना खाते के। केवल प्रिंट करने लायक मुहूर्त रिपोर्ट सशुल्क है।`],
+      FREE_FAQ.hi,
     ],
     footer: `ShubhDate, Sakred Studio (17899181 CANADA INC.), टोरंटो। ShubhDate में और भी: रोज़ का पंचांग, कुंडली मिलान, विवाह मुहूर्त और <a href="../baby-names/">नक्षत्र से बच्चों के नाम</a>।`,
     footLinks: `<a href="../../?lang=hi">ShubhDate खोलें</a> · <a href="../../gu/griha-pravesh-muhurat-2027/" hreflang="gu" lang="gu">ગુજરાતી</a> · <a href="../../griha-pravesh-muhurat-2027/" hreflang="en" lang="en">English</a> · <a href="../../privacy.html">Privacy</a> · <a href="../../refunds.html">Refunds</a>`,
     appName: `ShubhDate गृह प्रवेश मुहूर्त ${YEAR}`,
   },
   gu: {
-    title: `ગૃહ પ્રવેશ મુહૂર્ત ${YEAR}: મહિના પ્રમાણે બધી શુભ તારીખો | ShubhDate`,
-    desc: `${YEAR}ની બધી ${n} ગૃહ પ્રવેશ મુહૂર્ત તારીખો, નક્ષત્ર અને તિથિ સાથે, મહિના પ્રમાણે. જુલાઈથી નવેમ્બરની શરૂઆત સુધી કોઈ મુહૂર્ત નથી. તમારા શહેરનો સમય મફત જુઓ.`,
+    title: `ગૃહ પ્રવેશ મુહૂર્ત ${YEAR}: મહિના પ્રમાણે બધી શુભ તારીખો, ${PLACE.gu} | ShubhDate`,
+    desc: `${PLACE.gu} માટે ${YEAR}ની બધી ${n} ગૃહ પ્રવેશ મુહૂર્ત તારીખો, નક્ષત્ર અને તિથિ સાથે, મહિના પ્રમાણે. જુલાઈથી નવેમ્બરની શરૂઆત સુધી કોઈ મુહૂર્ત નથી.`,
     h1: `ગૃહ પ્રવેશ મુહૂર્ત ${YEAR}: નવા ઘરમાં પ્રવેશની દરેક શુભ તારીખ`,
     scripts: `<a href="../../griha-pravesh-muhurat-2027/" hreflang="en" lang="en">Griha pravesh muhurat 2027 in English</a> · <a href="../../hi/griha-pravesh-muhurat-2027/" hreflang="hi" lang="hi">गृह प्रवेश मुहूर्त 2027: हिंदी में पढ़ें</a>`,
     lead: `${YEAR}માં <b>ગૃહ પ્રવેશના ${n} દિવસ</b>, દરેકનું નક્ષત્ર અને તિથિ સાથે. અહીં દરેક તારીખ એવી છે જેને ShubhDateનું મુહૂર્ત એન્જિન અને દૃક પંચાંગ <b>બંને</b> નવા ઘરમાં પ્રવેશ માટે આપે છે (નવી દિલ્હી). <b>જુલાઈથી નવેમ્બરની શરૂઆત સુધી</b> અને કમૂરતામાં કોઈ મુહૂર્ત નથી.`,
@@ -174,8 +175,8 @@ const C: Record<L, any> = {
     glance: `${YEAR} એક નજરે`, glanceSub: 'દર મહિને ગૃહ પ્રવેશના દિવસ',
     none: 'એકેય નહીં',
     monthH: (m: number) => `${MONTHS.gu[m - 1]} ${YEAR} ગૃહ પ્રવેશ મુહૂર્ત`,
-    cols: ['તારીખ', 'નક્ષત્ર', 'તિથિ'],
-    timesFor: (m: number) => `${MONTHS.gu[m - 1]}માં તમારા શહેરનો સમય ›`,
+    cols: ['તારીખ (નવી દિલ્હી)', 'નક્ષત્ર', 'તિથિ'],
+    timesFor: (m: number) => `${MONTHS.gu[m - 1]}માં તમારા શહેરના મુહૂર્ત ›`,
     monthIntro: (m: number, k: number) => `${MONTHS.gu[m - 1]} ${YEAR}માં ગૃહ પ્રવેશના ${k} દિવસ.`,
     noneH: 'જે મહિનાઓમાં ગૃહ પ્રવેશ મુહૂર્ત નથી',
     noneList: [
@@ -208,7 +209,7 @@ const C: Record<L, any> = {
       [`જુલાઈ, ઑગસ્ટ, સપ્ટેમ્બર કે ઑક્ટોબર ${YEAR}માં ગૃહ પ્રવેશ મુહૂર્ત છે?`, `ના. અષાઢ અને પછી ચાતુર્માસ (14 જુલાઈથી 10 નવેમ્બર)માં નવા ઘરમાં પ્રવેશ થતો નથી, અને તે દરમિયાન થોડો સમય શુક્ર પણ અસ્ત છે.`],
       [`શનિવારે ગૃહ પ્રવેશ કરી શકાય?`, `દૃક પંચાંગ શનિવાર માન્ય રાખે છે અને ShubhDate પણ, જોકે ઉત્તર ભારતમાં કેટલાક પરિવાર તે છોડે છે. રવિવાર અને મંગળવાર ક્યારેય નહીં.`],
       [`કમૂરતામાં ગૃહ પ્રવેશ મુહૂર્ત હોય?`, `ના. સૂર્ય ધન કે મીનમાં હોય ત્યારે નવા ઘરમાં પ્રવેશ થતો નથી. ${YEAR}માં કમૂરતાં 14 જાન્યુઆરીએ પૂરાં થાય છે, 15 માર્ચથી 14 એપ્રિલ સુધી રહે છે, અને 16 ડિસેમ્બરથી ફરી શરૂ થાય છે.`],
-      [`ShubhDate મફત છે?`, `હા. તારીખો, તમારા શહેરનો સમય અને કારણો મફત છે, ખાતા વગર. માત્ર છાપી શકાય એવો મુહૂર્ત રિપોર્ટ પૈસાથી છે.`],
+      FREE_FAQ.gu,
     ],
     footer: `ShubhDate, Sakred Studio (17899181 CANADA INC.), ટોરોન્ટો. ShubhDateમાં બીજું પણ: રોજનું પંચાંગ, ગુણ મેળાપ, લગ્ન મુહૂર્ત અને <a href="../baby-names/">નક્ષત્ર પરથી બાળકોનાં નામ</a>.`,
     footLinks: `<a href="../../?lang=gu">ShubhDate ખોલો</a> · <a href="../../hi/griha-pravesh-muhurat-2027/" hreflang="hi" lang="hi">हिंदी</a> · <a href="../../griha-pravesh-muhurat-2027/" hreflang="en" lang="en">English</a> · <a href="../../privacy.html">Privacy</a> · <a href="../../refunds.html">Refunds</a>`,
@@ -233,7 +234,7 @@ function page(l: L): string {
   const glance = months.map(m => `<a class="mo${count(m) ? '' : ' empty'}" href="${count(m) ? `#m${m}` : '#none'}"><span>${MONTHS[l][m - 1]}</span><b>${count(m) || '–'}</b></a>`).join('');
   const sections = months.filter(m => count(m)).map(m => `
   <h2 id="m${m}">${c.monthH(m)}</h2>
-  <p>${c.monthIntro(m, count(m))}</p>
+  <p>${c.monthIntro(m, count(m))} ${PLACE_LINE[l]}</p>
   <div class="card">
     <table>
       <thead><tr><th>${c.cols[0]}</th><th>${c.cols[1]}</th><th>${c.cols[2]}</th></tr></thead>

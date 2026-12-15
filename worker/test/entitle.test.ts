@@ -42,8 +42,10 @@ describe('RTDN mapping', () => {
   });
   it('renewed -> refetch', () => expect(rtdnAction({ subscriptionNotification: { notificationType: 2, purchaseToken: 't' } }).action.kind).toBe('refetch'));
   it('voided purchase -> revoke', () => expect(rtdnAction({ voidedPurchaseNotification: { purchaseToken: 't', orderId: 'GPA.1' } }).action.kind).toBe('revoke'));
-  it('one-time canceled -> revoke, purchased -> none', () => {
+  it('one-time canceled -> revoke, purchased -> acknowledge (review B9); another app\'s product or no sku -> none', () => {
     expect(rtdnAction({ oneTimeProductNotification: { notificationType: 2, purchaseToken: 't' } }).action.kind).toBe('revoke');
+    expect(rtdnAction({ oneTimeProductNotification: { notificationType: 1, purchaseToken: 't', sku: 'shagun_pro' } }).action).toEqual({ kind: 'acknowledge', sku: 'shagun_pro' });
+    expect(rtdnAction({ oneTimeProductNotification: { notificationType: 1, purchaseToken: 't', sku: 'chanda_pro' } }).action.kind).toBe('none');
     expect(rtdnAction({ oneTimeProductNotification: { notificationType: 1, purchaseToken: 't' } }).action.kind).toBe('none');
   });
   it('test notification -> none', () => expect(rtdnAction({ testNotification: { version: '1.0' } }).action.kind).toBe('none'));

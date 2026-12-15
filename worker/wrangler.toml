@@ -1,5 +1,6 @@
 # ShubhDate API: entitlements (Play purchases -> signed tokens) and festival/vrat reminders (Web Push via cron).
-# $0 infra: Workers free plan + D1 free tier. Deploy: `wrangler deploy` from this folder (docs/WORKER.md).
+# $0 infra: Workers free plan + D1 free tier. Deploy: `npm run deploy` from this folder (never a bare `wrangler deploy`):
+# it refuses a dirty tree or a branch other than main, runs the Worker tests, and stamps the commit (/health shows it).
 name = "shubhdate-api"
 main = "src/index.ts"
 compatibility_date = "2026-10-01"

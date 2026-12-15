@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import { webcrypto } from 'node:crypto';
-import { signToken, verifyToken, cacheEntitlement, loadEntitlement, isEntitled, isReportUnlocked, consumeReport, listMyReports, cacheState, clearEntitlement, OFFLINE_GRACE_SECONDS, type Entitlement } from '../../app/entitlement.ts';
+import { signToken, verifyToken, cacheEntitlement, loadEntitlement, isEntitled, isReportUnlocked, consumeReport, listMyReports, useStore, cacheState, clearEntitlement, OFFLINE_GRACE_SECONDS, type Entitlement } from '../../app/entitlement.ts';
 
 const subtle = webcrypto.subtle as unknown as SubtleCrypto;
 let pub: JsonWebKey, priv: JsonWebKey, otherPub: JsonWebKey;
@@ -15,6 +15,7 @@ beforeAll(async () => {
   otherPub = await subtle.exportKey('jwk', kp2.publicKey);
   (globalThis as any).crypto ??= webcrypto;
   (globalThis as any).localStorage ??= { _m: new Map<string, string>(), getItem(k: string) { return this._m.get(k) ?? null; }, setItem(k: string, v: string) { this._m.set(k, String(v)); } };
+  localStorage.setItem('shubhdate.deviceId', 'dev-1'); // tokens are honoured only on the device they were issued to (mk: dev-1)
 });
 
 describe('entitlement tokens (ES256)', () => {
@@ -88,15 +89,17 @@ describe('the report gate is asked about one report, by its key', () => {
     expect(await isReportUnlocked(A, now, pub)).toBe(true);
     await clearEntitlement();
   });
-  it('the family plan is unaffected: every report, nothing consumed', async () => {
+  it('the family plan is unaffected: every report, nothing consumed, but each opened report is listed (review B10 item 45)', async () => {
+    const own = new Map<string, any>(); useStore({ async get(k) { return own.get(k); }, async set(k, v) { own.set(k, v); } }); // its own list
     const e = mk(); await cacheEntitlement(await signToken(e, priv, subtle), e);
     expect(await isReportUnlocked(A, now, pub)).toBe(true);
     expect(await consumeReport(A, now, pub, { req: { event: 'vivaha' }, label: 'Wedding', city: 'Delhi' })).toBe(true);
     expect(await isReportUnlocked(A, now, pub)).toBe(true);
     expect(await isReportUnlocked(B, now, pub)).toBe(true);
     expect(await isReportUnlocked('naam|2026-10-01|x|43.65,-79.38', now, pub)).toBe(true);
-    expect(await listMyReports()).toEqual([]); // no credit was used, so nothing is listed
-    await clearEntitlement();
+    expect((await listMyReports()).map(r => r.key)).toEqual([A]); // no credit was used, but the opened report is listed
+    expect(await own.get('entitlement|consumed|v1') ?? []).toEqual([]);
+    await clearEntitlement(); useStore(null);
   });
   it('needs a token that is still honoured: no token, an expired one or a wrong key locks a consumed report', async () => {
     const e = mk({ sku: 'report_single', credits: 1, exp: nowS + 86400 }); await cacheEntitlement(await signToken(e, priv, subtle), e);

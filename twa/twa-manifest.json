@@ -21,8 +21,8 @@
     "path": "C:\\sakred-os\\projects\\shubhdate-twa\\android.keystore",
     "alias": "shubhdate"
   },
-  "appVersionName": "1.0",
-  "appVersionCode": 1,
+  "appVersionName": "1.0.3",
+  "appVersionCode": 4,
   "shortcuts": [
     {
       "name": "Today's panchang",
@@ -45,7 +45,7 @@
   ],
   "generatorApp": "bubblewrap-cli",
   "webManifestUrl": "https://shubhdate.sakredstudio.ca/manifest.webmanifest",
-  "fallbackType": "customtabs",
+  "fallbackType": "webview",
   "features": {
     "playBilling": {
       "enabled": true

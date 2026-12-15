@@ -37,12 +37,12 @@ npx wrangler d1 execute shubhdate --file schema.sql
 | `PLAY_SERVICE_ACCOUNT` | Google service-account JSON with "View financial data" + "Manage orders" on the app | Play Console → Users and permissions / Google Cloud → service account key (needed only when claim is implemented) |
 | `RTDN_TOKEN` | random string; Pub/Sub push URL is `https://shubhdate-api.<account>.workers.dev/v1/rtdn?token=<RTDN_TOKEN>` | `openssl rand -base64 24` |
 
-Then `npx wrangler deploy`, copy the Worker URL into `app/config.ts` `WORKER_URL`, and commit `app/config.ts`
+Then `npm run deploy` in `worker/` (it refuses a dirty tree or a branch other than main, runs the Worker tests and typecheck, and stamps the commit; check `/health` shows that commit with `play` and `signing` true), copy the Worker URL into `app/config.ts` `WORKER_URL`, and commit `app/config.ts`
 (only public values live there).
 
 ## Data (privacy truth table)
 
-- `push_subscriptions`: endpoint + keys (anonymous, browser-issued), home-city coordinates rounded to 0.01°, time zone,
+- `push_subscriptions`: endpoint + keys (anonymous, browser-issued), home-city coordinates rounded to 0.1° (a listed city's, not a GPS fix), time zone,
   language, region, topics. Deleted on unsubscribe. No birth data ever.
 - `entitlements`: sku, anonymous device UUID, sha256 of the Play purchase token, Play order id, expiry. No name/email.
 - `rtdn_events`: raw Play notifications keyed by Pub/Sub messageId (idempotent).

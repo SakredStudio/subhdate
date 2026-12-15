@@ -5,6 +5,7 @@
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { scoreDay, loadPack } from '../../engine/muhurta.ts';
 import { term } from '../../engine/explain.ts';
+import { FREE_FAQ, PLACE, PLACE_LINE } from './page-copy.ts';
 
 const YEAR = 2027;
 const DELHI = { lat: 28.6139, lon: 77.209, tz: 'Asia/Kolkata', name: 'New Delhi' };
@@ -60,8 +61,8 @@ const best = [...Array(12).keys()].map(i => i + 1).sort((a, b) => count(b) - cou
 // ---------------------------------------------------------------- copy ----------------------------------------------------
 const C: Record<L, any> = {
   en: {
-    title: `Vivah Muhurat ${YEAR}: All Shubh Marriage Dates by Month | ShubhDate`,
-    desc: `All ${n} shubh vivah muhurat dates for ${YEAR}, month by month, with nakshatra and tithi. No wedding dates August to October. Free wedding times for your own city.`,
+    title: `Vivah Muhurat ${YEAR}: All Shubh Marriage Dates by Month, ${PLACE.en} | ShubhDate`,
+    desc: `All ${n} shubh vivah muhurat dates for ${YEAR} in ${PLACE.en}, month by month, with nakshatra and tithi. No wedding dates August to October.`,
     h1: `Vivah muhurat ${YEAR}: every shubh marriage date, month by month`,
     scripts: `<a href="../hi/vivah-muhurat-2027/" hreflang="hi" lang="hi">विवाह मुहूर्त 2027: हिंदी में पढ़ें</a> · <a href="../gu/lagna-muhurat-2027/" hreflang="gu" lang="gu">લગ્ન મુહૂર્ત 2027: ગુજરાતીમાં વાંચો</a>`,
     lead: `<b>${n} wedding days</b> in ${YEAR}, each with its nakshatra and tithi. Every date here is one that ShubhDate's muhurta engine and Drik Panchang <b>both</b> list for a wedding (New Delhi). There are <b>no wedding dates from mid-July to 9 November</b>, and none during Kharmas.`,
@@ -70,7 +71,7 @@ const C: Record<L, any> = {
     glance: `${YEAR} at a glance`, glanceSub: 'Wedding days per month',
     none: 'none',
     monthH: (m: number) => `Vivah muhurat ${MONTHS.en[m - 1]} ${YEAR}`,
-    cols: ['Date', 'Nakshatra', 'Tithi'],
+    cols: ['Date (New Delhi)', 'Nakshatra', 'Tithi'],
     timesFor: (m: number) => `Times for your city in ${MONTHS.en[m - 1]} ›`,
     monthIntro: (m: number, k: number) => `${k} wedding ${k === 1 ? 'day' : 'days'} in ${MONTHS.en[m - 1]} ${YEAR}.`,
     noneH: 'Months with no wedding dates',
@@ -102,15 +103,15 @@ const C: Record<L, any> = {
       [`Are there marriage dates in August, September or October ${YEAR}?`, `No. Chaturmas runs from 14 July to 10 November, and Venus and Jupiter are set for part of that time, so there is no vivah muhurat in those three months.`],
       [`When do wedding dates start again after Chaturmas in ${YEAR}?`, `Right after Devutthana Ekadashi: the first ${YEAR} date after it is ${dayText('en', byMonth(11)[0])}.`],
       [`Is there a wedding muhurat in Kharmas?`, `No. Kharmas, while the Sun is in Dhanu or Meena, has no vivah muhurat. In ${YEAR} it ends in mid-January, runs from 15 March to 14 April, and starts again on 16 December.`],
-      [`Is ShubhDate free?`, `Yes. The dates, the window times for your city and the reasons are free, with no account. Only the printable Muhurta Report is paid.`],
+      FREE_FAQ.en,
     ],
     footer: `ShubhDate by Sakred Studio (17899181 CANADA INC.), Toronto. Also in ShubhDate: daily panchang, kundli matching, griha pravesh muhurta and <a href="../baby-names/">baby names by nakshatra</a>.`,
     footLinks: `<a href="../">Open ShubhDate</a> · <a href="../hi/vivah-muhurat-2027/" hreflang="hi" lang="hi">हिंदी</a> · <a href="../gu/lagna-muhurat-2027/" hreflang="gu" lang="gu">ગુજરાતી</a> · <a href="../privacy.html">Privacy</a> · <a href="../refunds.html">Refunds</a>`,
     appName: `ShubhDate wedding muhurta (vivah muhurat ${YEAR})`,
   },
   hi: {
-    title: `विवाह मुहूर्त ${YEAR}: महीने के अनुसार सभी शुभ विवाह तिथियाँ | ShubhDate`,
-    desc: `${YEAR} की सभी ${n} शुभ विवाह तिथियाँ, नक्षत्र और तिथि के साथ, महीने के अनुसार। अगस्त से अक्टूबर तक कोई मुहूर्त नहीं। अपने शहर का समय मुफ़्त देखें।`,
+    title: `विवाह मुहूर्त ${YEAR}: महीने के अनुसार सभी शुभ विवाह तिथियाँ, ${PLACE.hi} | ShubhDate`,
+    desc: `${PLACE.hi} के लिए ${YEAR} की सभी ${n} शुभ विवाह तिथियाँ, नक्षत्र और तिथि के साथ, महीने के अनुसार। अगस्त से अक्टूबर तक कोई मुहूर्त नहीं।`,
     h1: `विवाह मुहूर्त ${YEAR}: हर शुभ विवाह तिथि, महीने के अनुसार`,
     scripts: `<a href="../../vivah-muhurat-2027/" hreflang="en" lang="en">Vivah muhurat 2027 in English</a> · <a href="../../gu/lagna-muhurat-2027/" hreflang="gu" lang="gu">લગ્ન મુહૂર્ત 2027: ગુજરાતીમાં વાંચો</a>`,
     lead: `${YEAR} में <b>${n} विवाह के दिन</b>, हर एक का नक्षत्र और तिथि। यहाँ हर तिथि ऐसी है जिसे ShubhDate का मुहूर्त इंजन और दृक पंचांग <b>दोनों</b> विवाह के लिए बताते हैं (नई दिल्ली)। <b>जुलाई के बीच से 9 नवंबर तक</b> और खरमास में कोई विवाह मुहूर्त नहीं है।`,
@@ -119,8 +120,8 @@ const C: Record<L, any> = {
     glance: `${YEAR} एक नज़र में`, glanceSub: 'हर महीने विवाह के दिन',
     none: 'कोई नहीं',
     monthH: (m: number) => `${MONTHS.hi[m - 1]} ${YEAR} विवाह मुहूर्त`,
-    cols: ['तारीख', 'नक्षत्र', 'तिथि'],
-    timesFor: (m: number) => `${MONTHS.hi[m - 1]} में अपने शहर का समय ›`,
+    cols: ['तारीख (नई दिल्ली)', 'नक्षत्र', 'तिथि'],
+    timesFor: (m: number) => `${MONTHS.hi[m - 1]} में अपने शहर के मुहूर्त ›`,
     monthIntro: (m: number, k: number) => `${MONTHS.hi[m - 1]} ${YEAR} में विवाह के ${k} दिन।`,
     noneH: 'जिन महीनों में विवाह मुहूर्त नहीं है',
     noneList: [
@@ -151,15 +152,15 @@ const C: Record<L, any> = {
       [`क्या अगस्त, सितंबर या अक्टूबर ${YEAR} में विवाह मुहूर्त है?`, `नहीं। चातुर्मास 14 जुलाई से 10 नवंबर तक है, और इस दौरान कुछ समय शुक्र और गुरु अस्त हैं, इसलिए इन तीन महीनों में कोई विवाह मुहूर्त नहीं है।`],
       [`${YEAR} में चातुर्मास के बाद विवाह मुहूर्त कब से शुरू होते हैं?`, `देवउठनी एकादशी के ठीक बाद: उसके बाद ${YEAR} की पहली तिथि ${dayText('hi', byMonth(11)[0])} है।`],
       [`क्या खरमास में विवाह मुहूर्त होता है?`, `नहीं। खरमास में, जब सूर्य धनु या मीन में हो, विवाह मुहूर्त नहीं होता। ${YEAR} में यह जनवरी के बीच खत्म होता है, 15 मार्च से 14 अप्रैल तक रहता है, और 16 दिसंबर से फिर शुरू होता है।`],
-      [`क्या ShubhDate मुफ़्त है?`, `हाँ। तिथियाँ, आपके शहर का समय और कारण मुफ़्त हैं, बिना खाते के। केवल प्रिंट करने लायक मुहूर्त रिपोर्ट सशुल्क है।`],
+      FREE_FAQ.hi,
     ],
     footer: `ShubhDate, Sakred Studio (17899181 CANADA INC.), टोरंटो। ShubhDate में और भी: रोज़ का पंचांग, कुंडली मिलान, गृह प्रवेश मुहूर्त और <a href="../baby-names/">नक्षत्र से बच्चों के नाम</a>।`,
     footLinks: `<a href="../../?lang=hi">ShubhDate खोलें</a> · <a href="../../gu/lagna-muhurat-2027/" hreflang="gu" lang="gu">ગુજરાતી</a> · <a href="../../vivah-muhurat-2027/" hreflang="en" lang="en">English</a> · <a href="../../privacy.html">Privacy</a> · <a href="../../refunds.html">Refunds</a>`,
     appName: `ShubhDate विवाह मुहूर्त ${YEAR}`,
   },
   gu: {
-    title: `લગ્ન મુહૂર્ત ${YEAR}: મહિના પ્રમાણે બધી શુભ લગ્ન તારીખો | ShubhDate`,
-    desc: `${YEAR}ની બધી ${n} શુભ લગ્ન તારીખો, નક્ષત્ર અને તિથિ સાથે, મહિના પ્રમાણે. ઑગસ્ટથી ઑક્ટોબર સુધી કોઈ મુહૂર્ત નથી. તમારા શહેરનો સમય મફત જુઓ.`,
+    title: `લગ્ન મુહૂર્ત ${YEAR}: મહિના પ્રમાણે બધી શુભ લગ્ન તારીખો, ${PLACE.gu} | ShubhDate`,
+    desc: `${PLACE.gu} માટે ${YEAR}ની બધી ${n} શુભ લગ્ન તારીખો, નક્ષત્ર અને તિથિ સાથે, મહિના પ્રમાણે. ઑગસ્ટથી ઑક્ટોબર સુધી કોઈ મુહૂર્ત નથી.`,
     h1: `લગ્ન મુહૂર્ત ${YEAR}: દરેક શુભ લગ્ન તારીખ, મહિના પ્રમાણે`,
     scripts: `<a href="../../vivah-muhurat-2027/" hreflang="en" lang="en">Vivah muhurat 2027 in English</a> · <a href="../../hi/vivah-muhurat-2027/" hreflang="hi" lang="hi">विवाह मुहूर्त 2027: हिंदी में पढ़ें</a>`,
     lead: `${YEAR}માં <b>લગ્નના ${n} દિવસ</b>, દરેકનું નક્ષત્ર અને તિથિ સાથે. અહીં દરેક તારીખ એવી છે જેને ShubhDateનું મુહૂર્ત એન્જિન અને દૃક પંચાંગ <b>બંને</b> લગ્ન માટે આપે છે (નવી દિલ્હી). <b>જુલાઈના મધ્યથી 9 નવેમ્બર સુધી</b> અને કમૂરતામાં કોઈ લગ્ન મુહૂર્ત નથી.`,
@@ -168,8 +169,8 @@ const C: Record<L, any> = {
     glance: `${YEAR} એક નજરે`, glanceSub: 'દર મહિને લગ્નના દિવસ',
     none: 'એકેય નહીં',
     monthH: (m: number) => `${MONTHS.gu[m - 1]} ${YEAR} લગ્ન મુહૂર્ત`,
-    cols: ['તારીખ', 'નક્ષત્ર', 'તિથિ'],
-    timesFor: (m: number) => `${MONTHS.gu[m - 1]}માં તમારા શહેરનો સમય ›`,
+    cols: ['તારીખ (નવી દિલ્હી)', 'નક્ષત્ર', 'તિથિ'],
+    timesFor: (m: number) => `${MONTHS.gu[m - 1]}માં તમારા શહેરના મુહૂર્ત ›`,
     monthIntro: (m: number, k: number) => `${MONTHS.gu[m - 1]} ${YEAR}માં લગ્નના ${k} દિવસ.`,
     noneH: 'જે મહિનાઓમાં લગ્ન મુહૂર્ત નથી',
     noneList: [
@@ -200,7 +201,7 @@ const C: Record<L, any> = {
       [`ઑગસ્ટ, સપ્ટેમ્બર કે ઑક્ટોબર ${YEAR}માં લગ્ન મુહૂર્ત છે?`, `ના. ચાતુર્માસ 14 જુલાઈથી 10 નવેમ્બર સુધી છે, અને તે દરમિયાન થોડો સમય શુક્ર અને ગુરુ અસ્ત છે, તેથી આ ત્રણ મહિનામાં કોઈ લગ્ન મુહૂર્ત નથી.`],
       [`${YEAR}માં ચાતુર્માસ પછી લગ્ન મુહૂર્ત ક્યારથી શરૂ થાય છે?`, `દેવઊઠી એકાદશીના તરત પછી: તે પછી ${YEAR}ની પહેલી તારીખ ${dayText('gu', byMonth(11)[0])} છે.`],
       [`કમૂરતામાં લગ્ન મુહૂર્ત હોય?`, `ના. કમૂરતાંમાં, જ્યારે સૂર્ય ધન કે મીનમાં હોય, લગ્ન મુહૂર્ત હોતું નથી. ${YEAR}માં તે જાન્યુઆરીના મધ્યમાં પૂરાં થાય છે, 15 માર્ચથી 14 એપ્રિલ સુધી રહે છે, અને 16 ડિસેમ્બરથી ફરી શરૂ થાય છે.`],
-      [`ShubhDate મફત છે?`, `હા. તારીખો, તમારા શહેરનો સમય અને કારણો મફત છે, ખાતા વગર. માત્ર છાપી શકાય એવો મુહૂર્ત રિપોર્ટ પૈસાથી છે.`],
+      FREE_FAQ.gu,
     ],
     footer: `ShubhDate, Sakred Studio (17899181 CANADA INC.), ટોરોન્ટો. ShubhDateમાં બીજું પણ: રોજનું પંચાંગ, ગુણ મેળાપ, ગૃહ પ્રવેશ મુહૂર્ત અને <a href="../baby-names/">નક્ષત્ર પરથી બાળકોનાં નામ</a>.`,
     footLinks: `<a href="../../?lang=gu">ShubhDate ખોલો</a> · <a href="../../hi/vivah-muhurat-2027/" hreflang="hi" lang="hi">हिंदी</a> · <a href="../../vivah-muhurat-2027/" hreflang="en" lang="en">English</a> · <a href="../../privacy.html">Privacy</a> · <a href="../../refunds.html">Refunds</a>`,
@@ -225,7 +226,7 @@ function page(l: L): string {
   const glance = months.map(m => `<a class="mo${count(m) ? '' : ' empty'}" href="${count(m) ? `#m${m}` : '#none'}"><span>${MONTHS[l][m - 1]}</span><b>${count(m) || '–'}</b></a>`).join('');
   const sections = months.filter(m => count(m)).map(m => `
   <h2 id="m${m}">${c.monthH(m)}</h2>
-  <p>${c.monthIntro(m, count(m))}</p>
+  <p>${c.monthIntro(m, count(m))} ${PLACE_LINE[l]}</p>
   <div class="card">
     <table>
       <thead><tr><th>${c.cols[0]}</th><th>${c.cols[1]}</th><th>${c.cols[2]}</th></tr></thead>

@@ -47,22 +47,34 @@ export async function issueToken(payload: EntitlementPayload, privateJwk: JsonWe
 }
 
 /** Map a Play RTDN notification to an action on the stored entitlement row. */
-export type RtdnAction = { kind: 'refetch' } | { kind: 'revoke' } | { kind: 'none' };
-export function rtdnAction(decoded: any): { purchaseToken: string | null; action: RtdnAction; type: number | null } {
-  if (decoded?.voidedPurchaseNotification) return { purchaseToken: decoded.voidedPurchaseNotification.purchaseToken ?? null, action: { kind: 'revoke' }, type: -1 };
+export type RtdnAction = { kind: 'refetch' } | { kind: 'revoke' } | { kind: 'acknowledge'; sku: Sku } | { kind: 'none' };
+export function rtdnAction(decoded: any): { purchaseToken: string | null; action: RtdnAction; type: number | null; sku: string | null } {
+  if (decoded?.voidedPurchaseNotification) return { purchaseToken: decoded.voidedPurchaseNotification.purchaseToken ?? null, action: { kind: 'revoke' }, type: -1, sku: null };
   const s = decoded?.subscriptionNotification;
   if (s) {
     const t = Number(s.notificationType);
+    const sku = typeof s.subscriptionId === 'string' ? s.subscriptionId : null;
     // 1 RECOVERED 2 RENEWED 4 PURCHASED 7 RESTARTED 9 DEFERRED 19 PRICE_CHANGE_UPDATED 20 PENDING_PURCHASE_CANCELED: re-read from Play
     // 3 CANCELED keeps access until expiry (re-read keeps the expiry); 5 ON_HOLD 6 IN_GRACE 10 PAUSED 11 PAUSE_SCHEDULE: re-read
     // 12 REVOKED 13 EXPIRED: revoke now
-    if (t === 12 || t === 13) return { purchaseToken: s.purchaseToken ?? null, action: { kind: 'revoke' }, type: t };
-    return { purchaseToken: s.purchaseToken ?? null, action: { kind: 'refetch' }, type: t };
+    if (t === 12 || t === 13) return { purchaseToken: s.purchaseToken ?? null, action: { kind: 'revoke' }, type: t, sku };
+    return { purchaseToken: s.purchaseToken ?? null, action: { kind: 'refetch' }, type: t, sku };
   }
   const o = decoded?.oneTimeProductNotification;
   if (o) {
     const t = Number(o.notificationType); // 1 PURCHASED 2 CANCELED
-    return { purchaseToken: o.purchaseToken ?? null, action: t === 2 ? { kind: 'revoke' } : { kind: 'none' }, type: t };
+    const sku = typeof o.sku === 'string' ? o.sku : null;
+    // PURCHASED: acknowledge it here too, so a purchase whose claim never reached us (app closed, cash payment that
+    // completed days later) is not refunded by Google after 3 days (review 2026-12-12 B9 / finding 31).
+    const action: RtdnAction = t === 2 ? { kind: 'revoke' } : t === 1 && sku && (ONE_TIME as string[]).includes(sku) ? { kind: 'acknowledge', sku: sku as Sku } : { kind: 'none' };
+    return { purchaseToken: o.purchaseToken ?? null, action, type: t, sku };
   }
-  return { purchaseToken: null, action: { kind: 'none' }, type: null };
+  return { purchaseToken: null, action: { kind: 'none' }, type: null, sku: null };
+}
+
+/** A copy of a decoded RTDN envelope without any purchase token (its hash is stored in its own column). R7. */
+export function withoutTokens(v: any): any {
+  if (Array.isArray(v)) return v.map(withoutTokens);
+  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).filter(([k]) => !/purchaseToken$/i.test(k)).map(([k, x]) => [k, withoutTokens(x)]));
+  return v;
 }

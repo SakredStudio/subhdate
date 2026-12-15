@@ -76,6 +76,9 @@ export function namesFor(syllable: Syllable, gender: Gender = 'any'): { boys: Na
 }
 
 export interface NaamRequest { birth: Birth; gender?: Gender; region?: Region; strictness?: Strictness; }
+/** One janma candidate with its syllables and names. With no birth time `padaKnown` is false: `pada`, `syllable` and
+ *  `names` are then only those of the pada held longest that day, and `padas` lists every pada the Moon touched, so
+ *  the screen must not mark one pada as the birth pada (review 2026-12-12 R14). */
 export interface NaamCandidate extends Janma {
   syllable: Syllable; syllables: Syllable[]; lord: string; deity: string; gandMool: boolean;
   names: { boys: NameEntry[]; girls: NameEntry[] };

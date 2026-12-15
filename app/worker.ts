@@ -43,7 +43,7 @@ function dayPayload(date: string, place: any, opts: any, lang: Lang, birth?: any
       sources: k.sources,
     },
     flags: flags.map(f => ({ id: f.id, kind: f.kind, scope: f.scope, window: win(f.window), params: f.params, source: f.source, text: renderReason({ code: f.id, weight: 0, params: f.params }, lang) })),
-    personal: pers ? { confidence: pers.confidence, ambiguous: pers.janma.ambiguous, candidates: pers.janma.candidates.map(c => ({ nakshatra: L('nakshatra', c.nakshatraName), rashi: L('rashi', c.rashiName), pada: c.pada })), atSunrise: pers.atSunrise.map(a => ({ tara: a.tara, chandra: a.chandra })) } : null,
+    personal: pers ? { confidence: pers.confidence, ambiguous: pers.janma.ambiguous, candidates: pers.janma.candidates.map(c => ({ nakshatra: L('nakshatra', c.nakshatraName), rashi: L('rashi', c.rashiName), pada: c.pada, padaKnown: c.padaKnown, padas: c.padas })), atSunrise: pers.atSunrise.map(a => ({ tara: a.tara, chandra: a.chandra })) } : null,
     sankalpa: sankalpa(p),
   };
 }
@@ -72,7 +72,7 @@ const ops: Record<string, (a: any) => any> = {
     const ex = explain(r.muhurta, lang);
     return {
       janma: { ambiguous: r.janma.ambiguous, birthTimeKnown: r.janma.birthTimeKnown },
-      candidates: r.candidates.map(c => ({ ...c, nakshatraLabel: term('nakshatra', c.nakshatraName, lang), rashiLabel: term('rashi', c.rashiName, lang) })),
+      candidates: r.candidates.map(c => ({ ...c, nakshatraLabel: term('nakshatra', c.nakshatraName, lang), rashiLabel: term('rashi', c.rashiName, lang), lordLabel: term('planet', c.lord, lang) })),
       from: r.from, to: r.to, sources: r.sources, engineVersion: r.muhurta.engineVersion, confidence: r.muhurta.confidence, packName: ex.packName, caveats: ex.caveats,
       days: r.muhurta.days.map((d, i) => ({ date: d.date, score: d.score, vara: d.vara, tithi: d.tithi, nakshatra: d.nakshatra, headline: ex.days[i].headline, summary: ex.days[i].summary,
         windows: d.windows.map((w, j) => ({ start: iso(w.start), end: iso(w.end), score: w.score, choghadiya: w.choghadiya, nakshatra: w.nakshatra, tithi: w.tithi, keep: ex.days[i].windows[j].keep, avoid: ex.days[i].windows[j].avoid })) })),
@@ -84,7 +84,7 @@ const ops: Record<string, (a: any) => any> = {
     const side = (s: typeof r.bride) => ({ ...s, nakshatraLabel: term('nakshatra', s.nakshatraName, lang), rashiLabel: term('rashi', s.rashiName, lang) });
     return { ...r, bride: side(r.bride), groom: side(r.groom) };
   },
-  report: ({ req, lang, family, names }) => buildReport(req, { lang: lang ?? 'en', family, names }),
+  report: ({ req, lang, family, names, monthSystem }) => buildReport(req, { lang: lang ?? 'en', family, names, monthSystem }),
   scoreToday: ({ event, date, req }) => { const r = scoreDay(loadPack(event), date, req); return { score: r.score, windows: r.windows.map(w => ({ start: iso(w.start), end: iso(w.end), score: w.score })) }; },
 };
 

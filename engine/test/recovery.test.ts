@@ -92,6 +92,7 @@ describe('start-up refresh (refreshIfStale)', () => {
     const kp = await subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
     pub = await subtle.exportKey('jwk', kp.publicKey); priv = await subtle.exportKey('jwk', kp.privateKey);
     const ls = memStore();
+    ls.setItem('shubhdate.deviceId', 'dev-1'); // the device the test tokens (mk: dev-1) were issued to
     Object.defineProperty(globalThis, 'localStorage', { value: ls, configurable: true, writable: true });
   });
   beforeEach(async () => { await clearEntitlement(); markBought(false); });

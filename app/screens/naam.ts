@@ -7,6 +7,7 @@ import { openManageSubscriptions } from '../billing.ts';
 import { loadEntitlement, getDeviceId } from '../entitlement.ts';
 import type { WebShop } from '../webpay.ts';
 import { fillBuySlot, buyLoadingHtml, type PayErr } from './buy-slot.ts';
+import { padaKnown, padaText, possiblePadas, isBirthPada, isRetroflex } from './pada.ts';
 import { loadReportFonts, reportDeck, reportToolbar, mountReport, closeReport, slideTitle, label, heading, kv, list, chunk, licenceRef } from './report-shell.ts';
 
 export interface NaamCity { name: string; lat: number; lon: number; tz: string; region?: string }
@@ -22,7 +23,7 @@ export interface NaamCtx {
   /** asked with this birth's report key (naamKey): a report that already used a credit stays unlocked */
   isUnlocked: (key: string) => Promise<boolean>;
   /** called when the full report is opened; main.ts uses a credit the first time and lists it under "My reports" */
-  onFirstFullRender?: (key: string, form: NaamForm) => void;
+  onFirstFullRender?: (key: string, form: NaamForm) => Promise<boolean> | boolean | void;
   /** the website's Stripe checkout; resolves null while it is not set up, rejects when its prices could not be loaded or this is the Play app */
   webShop?: () => Promise<WebShop | null>;
   /** the error sheet that stays (a failed purchase or confirmation) */
@@ -121,22 +122,24 @@ async function renderResult(out: HTMLElement, form: Form, r: any, c: NaamCtx) {
     const syl = x.syllables[selPada - 1] ?? x.syllable;
     const names = x.padaNames?.[selPada - 1] ?? x.names;
     return `<div class="naam-sylrow">${x.syllables.map((s: any, i: number) => {
-      const p = i + 1; const isBirth = p === x.pada; const isCur = p === selPada;
+      // with no birth time every pada the Moon touched that day is marked, never one of them as fact (R14)
+      const p = i + 1; const isBirth = isBirthPada(x, p); const isCur = p === selPada;
       return `<button type="button" class="naam-pada ${isCur ? 'cur' : ''} ${isBirth ? 'janma' : ''}" data-pada="${p}" aria-pressed="${isCur}">${sylHtml(s, c.lang)}<span class="naam-pada-sub">${isBirth ? '● ' : ''}${t('naam.pada')} ${p}</span></button>`;
     }).join('')}</div>
     <div class="label mt">${t('naam.names', { s: `${c.lang === 'gu' ? syl.gu : syl.deva} ${syl.latin}` })}</div>
     ${names.boys.length || names.girls.length ? `<p class="small muted">${t('naam.pick')}</p>${names.boys.length ? `<div class="label small">${t('naam.boys')}</div>${nameList(names.boys, 'boys')}` : ''}${names.girls.length ? `<div class="label small">${t('naam.girls')}</div>${nameList(names.girls, 'girls')}` : ''}` : ''}${names.boys.length + names.girls.length < 3 ? `<p class="small muted">${t('naam.noNames')}</p>` : ''}
-    ${selPada !== x.pada ? `<p class="small muted naam-other-pada">${t('naam.otherPada', { pada: x.pada })}</p>` : ''}`;
+    ${isRetroflex(syl) ? `<p class="small muted naam-retroflex">${t('naam.retroflex')}</p>` : ''}
+    ${!padaKnown(x) ? `<p class="small muted naam-other-pada">${t('naam.padaUnknownNote', { padas: possiblePadas(x).join(', ') })}</p>` : selPada !== x.pada ? `<p class="small muted naam-other-pada">${t('naam.otherPada', { pada: x.pada })}</p>` : ''}`;
   };
   const cand = (x: any, idx: number) => `<div class="card ${idx === 0 ? 'gold' : ''}">
     <div class="label">${t('naam.janma')}${r.candidates.length > 1 ? ` · ${idx + 1}/${r.candidates.length}` : ''}</div>
-    <h2 style="margin:4px 0">${esc(x.nakshatraLabel)} <span class="muted" style="font-weight:400">· ${t('naam.pada')} ${x.pada}</span></h2>
+    <h2 style="margin:4px 0">${esc(x.nakshatraLabel)} <span class="muted" style="font-weight:400">· ${esc(padaText(x, t))}</span></h2>
     <div class="row"><span class="k">${t('naam.rashi')}</span><span class="v"><b>${esc(x.rashiLabel)}</b></span></div>
-    <div class="row"><span class="k">${t('naam.lord')}</span><span class="v">${esc(x.lord)}</span></div>
+    <div class="row"><span class="k">${t('naam.lord')}</span><span class="v">${esc(x.lordLabel ?? x.lord)}</span></div>
     <div class="row"><span class="k">${t('naam.deity')}</span><span class="v">${esc(x.deity)}</span></div>
     ${x.gandMool ? `<div class="banner">⚠ ${t('naam.gandMool')}</div>` : ''}
-    <div class="label mt">${t('naam.syllable')}</div>
-    <div class="naam-sylrow">${sylHtml(x.syllable, c.lang, true)}</div>
+    <div class="label mt">${t(padaKnown(x) ? 'naam.syllable' : 'naam.syllablesPossible')}</div>
+    <div class="naam-sylrow">${padaKnown(x) ? sylHtml(x.syllable, c.lang, true) : possiblePadas(x).map(p => sylHtml(x.syllables[p - 1] ?? x.syllable, c.lang, true)).join('')}</div>
     <div class="label mt">${t('naam.syllables')}</div>
     <div class="naam-pada-box" data-cand="${idx}">${padaSectionHtml(x, selectedPada[idx])}</div>
   </div>`;
@@ -177,7 +180,13 @@ async function renderResult(out: HTMLElement, form: Form, r: any, c: NaamCtx) {
   // The card is painted at once; when locked, its buy block is filled afterwards (buy-slot.ts), never before.
   slot.innerHTML = `<div class="card ${unlocked ? '' : 'gold'}"><div class="label">${t('naam.report')}</div><p class="small">${t('naam.reportIntro')}</p>
     ${unlocked ? `<button class="btn btn-gold" id="n-report">📄 ${t('naam.openReport')}</button>${ent?.entitlement.sku === 'family_annual' && ent.entitlement.source === 'play' ? `<p class="small muted"><a href="#" id="n-manage">${t('settings.manageSub')}</a></p>` : ''}` : `<div id="n-buy-slot">${buyLoadingHtml(t)}</div>`}</div>`;
-  slot.querySelector('#n-report')?.addEventListener('click', () => { c.onFirstFullRender?.(naamKey(form), form); renderReport(form, r, c); });
+  // The credit is spent on the tap; the report opens only if it really was (review B10 item 14).
+  slot.querySelector('#n-report')?.addEventListener('click', async e => {
+    (e.currentTarget as HTMLButtonElement).disabled = true;
+    const ok = (await Promise.resolve(c.onFirstFullRender?.(naamKey(form), form)).catch(() => false)) !== false;
+    if (c.isCurrent?.() === false) return;
+    if (ok) renderReport(form, r, c); else void renderResult(out, form, r, c);
+  });
   slot.querySelector('#n-manage')?.addEventListener('click', e => { e.preventDefault(); openManageSubscriptions(); });
   const buySlot = slot.querySelector<HTMLElement>('#n-buy-slot');
   if (buySlot) void fillBuySlot({ slot: buySlot, single: 'naam_report', singleLabelKey: 'naam.buy', scopeKey: 'naam.scopeNote', back: 'naam', t, toast: c.toast, payError: c.payError, webShop: c.webShop, isCurrent: c.isCurrent, onUnlocked: () => { void renderResult(out, form, r, c); } });
@@ -201,7 +210,8 @@ function renderCard(host: HTMLElement, form: Form, x: any, n: any, c: NaamCtx) {
     g.fillStyle = '#6C604E'; g.font = 'italic 36px "Cormorant Garamond", serif'; g.fillText(n.m, W / 2, 870);
     g.fillStyle = '#251C30'; g.font = '34px "DM Sans", sans-serif';
     const syl = x.syllable; const sylStr = syl ? ` · ${c.lang === 'gu' ? syl.gu : syl.deva} (${syl.latin})` : '';
-    g.fillText(t('naam.cardLine', { nakshatra: x.nakshatraLabel, pada: x.pada, rashi: x.rashiLabel }) + sylStr, W / 2, 980);
+    // the chosen syllable's pada is not the birth pada when the time is unknown: the card then names no pada (R14)
+    g.fillText((padaKnown(x) ? t('naam.cardLine', { nakshatra: x.nakshatraLabel, pada: x.pada, rashi: x.rashiLabel }) : t('naam.cardLineNoPada', { nakshatra: x.nakshatraLabel, rashi: x.rashiLabel })) + sylStr, W / 2, 980);
     g.fillStyle = '#6C604E'; g.font = '30px "DM Sans", sans-serif'; g.fillText(t('naam.born', { date: c.fmtDate(form.date), city: form.city.name }), W / 2, 1040);
     g.fillStyle = '#946916'; g.font = '500 24px "DM Sans", sans-serif'; g.fillText('ShubhDate · shubhdate.sakredstudio.ca', W / 2, 1250);
   };
@@ -235,22 +245,37 @@ function renderReport(form: Form, r: any, c: NaamCtx) {
       [t('report.cover.city'), esc(form.city.name)],
       [t('naam.dob'), esc(c.fmtDate(form.date))],
       [t('naam.tob'), esc(form.time || t('naam.timeUnknown'))],
-      [t('naam.janma'), r.candidates.map((x: any) => `${esc(x.nakshatraLabel)} · ${t('naam.pada')} ${x.pada}`).join(' / ')],
+      [t('naam.janma'), r.candidates.map((x: any) => `${esc(x.nakshatraLabel)} · ${esc(padaText(x, t))}`).join(' / ')],
     ],
     fine: `${t('report.cover.generated')} ${esc(genAt)} · ShubhDate v${esc(r.engineVersion)}`,
     note: t('report.cover.onDevice'),
   });
   // One slide per janma candidate: the reading on the left, the names on the right.
   const nameTable = (title: string, rows: any[]) => rows.length ? `<div class="rp-block">${heading(title)}<table class="rp-table"><tbody>${rows.map((n: any) => `<tr><td><b>${esc(n.en)}</b></td><td class="rp-deva">${esc(n.hi)}</td><td>${esc(n.gu)}</td><td class="rp-muted">${esc(n.m)}</td></tr>`).join('')}</tbody></table></div>` : '';
+  const sylName = (s: any) => `${c.lang === 'gu' ? s.gu : s.deva} ${s.latin}`;
+  // The names column: the birth pada's names, or (no birth time) the names of every pada the Moon touched, each under
+  // its syllable (R14); then the line on the paired letters when a shown syllable is retroflex (R5).
+  const namesCol = (x: any) => {
+    const ps = possiblePadas(x);
+    const one = (names: any, sub?: string) => `${sub ? label(sub) : ''}${nameTable(t('naam.boys'), names.boys)}${nameTable(t('naam.girls'), names.girls)}`;
+    const body = padaKnown(x) ? one(x.names) : ps.map(p => one(x.padaNames?.[p - 1] ?? x.names, t('naam.names', { s: sylName(x.syllables[p - 1] ?? x.syllable) }))).join('');
+    const count = ps.reduce((n, p) => { const nm = padaKnown(x) ? x.names : (x.padaNames?.[p - 1] ?? x.names); return n + nm.boys.length + nm.girls.length; }, 0);
+    const retro = ps.some(p => isRetroflex(x.syllables[p - 1] ?? x.syllable));
+    return `${body}${count ? '' : `<p class="rp-small rp-muted">${t('naam.noNames')}</p>`}${retro ? `<p class="rp-small rp-muted">${t('naam.retroflex')}</p>` : ''}`;
+  };
+  const moonAt = (x: any) => padaKnown(x) || !Array.isArray(x.moonRange)
+    ? `${x.moonLongitude.toFixed(4)}° (Lahiri)`
+    : esc(t('naam.moonRange', { lo: x.moonRange[0].toFixed(2), hi: x.moonRange[1].toFixed(2) }));
   const cands = r.candidates.map((x: any) => deck.slide('rp-s-naam', `<div class="rp-cols">
       <div class="rp-col top">
-        ${slideTitle(`${esc(x.nakshatraLabel)} · ${t('naam.pada')} ${x.pada}`)}
-        <div>${kv(t('naam.rashi'), esc(x.rashiLabel))}${kv(t('naam.lord'), esc(x.lord))}${kv(t('naam.deity'), esc(x.deity))}${kv(t('naam.moonAt'), `${x.moonLongitude.toFixed(4)}° (Lahiri)`)}</div>
+        ${slideTitle(`${esc(x.nakshatraLabel)} · ${esc(padaText(x, t))}`)}
+        <div>${kv(t('naam.rashi'), esc(x.rashiLabel))}${kv(t('naam.lord'), esc(x.lordLabel ?? x.lord))}${kv(t('naam.deity'), esc(x.deity))}${kv(t('naam.moonAt'), moonAt(x))}</div>
+        ${padaKnown(x) ? '' : `<p class="rp-small rp-muted">${t('naam.padaUnknownNote', { padas: possiblePadas(x).join(', ') })}</p>`}
         ${x.gandMool ? `<p class="rp-small">⚠ ${t('naam.gandMool')}</p>` : ''}
         ${(() => { const [sym, nature] = nakReading(c.lang, x.nakshatra); return `<div class="rp-block ruled">${label(t('naam.rp.nature'))}<p class="rp-small rp-muted">${esc(sym)}</p><p>${esc(nature)}</p></div>`; })()}
-        <div class="rp-block">${label(t('naam.syllables'))}<div class="naam-sylrow">${x.syllables.map((s: any, i: number) => `<span class="${i + 1 === x.pada ? 'cur' : ''}">${sylHtml(s, c.lang)}</span>`).join('')}</div></div>
+        <div class="rp-block">${label(t('naam.syllables'))}<div class="naam-sylrow">${x.syllables.map((s: any, i: number) => `<span class="${isBirthPada(x, i + 1) ? 'cur' : ''}">${sylHtml(s, c.lang)}</span>`).join('')}</div></div>
       </div>
-      <div class="rp-col top w125">${nameTable(t('naam.boys'), x.names.boys)}${nameTable(t('naam.girls'), x.names.girls)}${x.names.boys.length + x.names.girls.length ? '' : `<p class="rp-small rp-muted">${t('naam.noNames')}</p>`}</div>
+      <div class="rp-col top w125">${namesCol(x)}</div>
     </div>`, t('naam.janma'))).join('');
   // Ceremony dates, two to a slide (each keeps the reasons for its best window).
   const dayHtml = (d: any) => `<div class="rp-day"><div class="rp-dc-rank"><span class="rp-dc-time">${esc(c.fmtDate(d.date))}</span><span class="rp-small rp-muted">${t('naam.score')} ${d.score}</span></div>

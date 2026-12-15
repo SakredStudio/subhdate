@@ -7,6 +7,8 @@ no device ID stored). So both versions below now answer "Yes, collected" with th
 
 **13 Dec 2026 (review 2026-12-12 R1/R6): reminders ARE on in the shipped build (real VAPID key and Worker URL in `app/config.ts`, so Settings shows the switch). Declare the reminder rows of (b) now (steps for Soul in `REVIEW-2026-12-12.md` section E, "What changed (13 Dec)"). From this release "Use my location" keeps the nearest listed city's own coordinates, reminders send coordinates rounded to 0.1°, and the Worker stores 0.1°: city level, approximate location by Play's definition (an area of at least 3 km²).**
 
+**15 Dec 2026 (review 2026-12-12 R10, section C): Purchase history is collected.** The Worker keeps, per device id, the product, the order number (Play order id or Stripe payment reference), the time of purchase and a Family plan's end date, plus a request log (device id and time of each claim, checkout and restore, deleted after 90 days). Row (b) "Financial info → Purchase history" below now says Collected. Soul ticks it in Play Console (needs live check of what is declared now).
+
 Two versions of the Data safety form: **(a)** the v1.0 build as shipped (anonymous counts only), and **(b)** the same
 form after festival reminders are switched on (needs the Worker + VAPID keys; both are live, so the Settings switch shows) and
 after Play Billing products exist. Submit (a) now; re-submit as (b) with the release that enables reminders.
@@ -52,7 +54,8 @@ What is and is not collected in (a):
 | App info and performance → Diagnostics (a count of errors, one per page load) | Yes | No | No (required) | Analytics | No | Not tied to a person |
 | Location → Approximate location (country only, read by the counter from the request; no coordinates) | Yes | No | No (required) | Analytics | No | Not tied to a person |
 | Personal info → none (no name, email, phone) | No | | | | | |
-| Financial info → **Purchase history is handled by Google Play**, not collected by the app. The app sends the Play purchase token and an anonymous device UUID to the ShubhDate server to issue the entitlement; the server stores a hash of the token and the UUID | Yes (Device or other IDs: the anonymous device UUID) | No | Yes (only on purchase) | App functionality (unlocking the purchase) | No | On request (support email) |
+| Financial info → **Purchase history** (per device id: product, Play order id, time of purchase, Family plan end date; the purchase token only as a one-way hash; Google's refund/renewal notices with the token hashed; a log of claim times, deleted after 90 days) | **Yes** | No | Yes (only on purchase) | App functionality (unlocking and restoring the purchase, refunds) | No | Yes: Settings → "Delete my data" deletes the rows for this device id |
+| Device or other IDs → the random device UUID sent with a purchase | Yes | No | Yes (only on purchase) | App functionality (unlocking the purchase) | No | Yes (same button) |
 
 Language, region preset and reminder topics are also sent with the subscription; they are app settings, not a Play data
 category, and are listed in `privacy.html` anyway.
@@ -62,8 +65,12 @@ The three Analytics rows are the same anonymous counts as in (a); keep them in (
 **Shared:** nothing is shared with third parties. Google Play (billing) and the push service (Google FCM for Chrome on
 Android) act as processors for their own functions.
 
-**Security practices:** encrypted in transit (HTTPS/TLS) · users can request deletion (Settings toggle; support email for
-entitlements) · data is not collected for advertising · no account.
+**Security practices:** encrypted in transit (HTTPS/TLS) · users can request deletion (Settings: the reminders switch and
+"Delete my data"; or the support email) · data is not collected for advertising · no account.
+
+The website (not the Play app) also sends the device id and a purchase code to Stripe as payment metadata, and the
+Worker sees the buyer's email in Stripe's answer without storing it. Stripe is never used inside the Play app, so this
+is not part of the Play form; it is in `privacy.html`.
 
 ## Content rating (IARC questionnaire)
 

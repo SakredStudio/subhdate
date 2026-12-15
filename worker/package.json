@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "dev": "wrangler dev",
-    "deploy": "wrangler deploy",
+    "predeploy": "node scripts/deploy.mjs check",
+    "deploy": "node scripts/deploy.mjs deploy",
     "db:init": "wrangler d1 execute shubhdate --file schema.sql"
   },
   "devDependencies": {

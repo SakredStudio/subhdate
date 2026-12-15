@@ -68,7 +68,7 @@ async function renderHome(view: HTMLElement, c: ShagunCtx, data: { events: Shagu
   <div class="card"><input id="sg-q" type="search" placeholder="${esc(t('shagun.search'))}" value="${esc(q)}" autocomplete="off">
     ${q ? `<div id="sg-hits">${hits.length ? hits.slice(0, 30).map(g => giftRow(c, g, evById.get(g.eventId))).join('') : `<p class="small muted">${t('shagun.noHits')}</p>`}</div>` : ''}</div>
   ${gate ?? `<button class="btn btn-gold" id="sg-add-ev">＋ ${t('shagun.addEvent')}</button>`}
-  ${upcoming ? `<a class="card naam-cta" href="#/shagun/recip/${esc(upcoming.id)}">🔁 ${t('shagun.recipCta', { title: upcoming.title })} ›</a>` : data.events.length ? `<a class="card naam-cta" href="#/shagun/recip/">🔁 ${t('shagun.recip')} ›</a>` : ''}
+  ${recipLinkHtml(c, upcoming, data.events.length > 0)}
   <div class="card"><div class="label">${t('shagun.events')}</div>
     ${data.events.length ? data.events.map(e => { const gs = data.gifts.filter(g => g.eventId === e.id); return `<a class="list-item" href="#/shagun/ev/${esc(e.id)}" style="text-decoration:none;color:inherit"><span class="ico">${EV_ICON[e.type]}</span><div class="body"><div class="title">${esc(e.title)}</div><div class="sub">${esc(c.fmtDate(e.date))} · ${t('shagun.type.' + e.type)}${e.direction === 'given' ? ` · ${t('shagun.dirGiven')}` : ''}</div><div class="sub">${gs.length} ${t('shagun.giftsN')}${gs.length ? ` · ${esc(fmtTotals(totalsByCurrency(gs)))}` : ''}</div></div><span class="chev">›</span></a>`; }).join('') : `<p class="small muted">${t('shagun.noEvents')}</p>`}</div>
   <div class="card"><div class="label">${t('shagun.share')}</div><p class="small muted">${t('shagun.shareNote')}</p>
@@ -110,6 +110,14 @@ async function renderEvent(view: HTMLElement, c: ShagunCtx, data: { events: Shag
   view.querySelector('#sg-edit-ev')!.addEventListener('click', () => eventForm(c, ev, rerender));
   view.querySelector('#sg-pdf')?.addEventListener('click', () => makePdf(c, [ev], gifts, view.querySelector('#sg-pdf') as HTMLButtonElement));
   view.querySelector('#sg-del-ev')!.addEventListener('click', () => confirmSheet(c, t('shagun.deleteEventConfirm', { n: gifts.length }), async () => { await db.shagunRemoveEvent(ev.id); c.closeSheet(); location.hash = '#/shagun'; }));
+}
+/** The "What to give back at …" link on the Shagun home. The event title may come from an imported family share file,
+ *  so it is escaped like every other field (review 12 Dec 2026, B1(a): a crafted title ran a script here). t() itself
+ *  does not escape: many callers use its result as plain text (toasts, share text, canvas, confirm sheets that escape). */
+export function recipLinkHtml(c: Pick<ShagunCtx, 't' | 'esc'>, upcoming: Pick<ShagunEvent, 'id' | 'title'> | undefined, hasEvents: boolean): string {
+  const { t, esc } = c;
+  if (upcoming) return `<a class="card naam-cta" href="#/shagun/recip/${esc(upcoming.id)}">🔁 ${t('shagun.recipCta', { title: esc(upcoming.title) })} ›</a>`;
+  return hasEvents ? `<a class="card naam-cta" href="#/shagun/recip/">🔁 ${t('shagun.recip')} ›</a>` : '';
 }
 function giftRow(c: ShagunCtx, g: ShagunGift, ev?: ShagunEvent): string {
   const { t, esc } = c;

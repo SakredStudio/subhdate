@@ -7,6 +7,7 @@ import { PADA_SYLLABLES, NAK_LORD, GAND_MOOL, namesFor, type Syllable, type Name
 import { NAKSHATRA_NAMES, RASHI_NAMES } from '../../engine/names.ts';
 import { term } from '../../engine/explain.ts';
 import READ from '../../i18n/nakshatra-readings.json' with { type: 'json' };
+import { FREE_FAQ } from './page-copy.ts';
 
 type L = 'en' | 'hi' | 'gu';
 const LANGS: L[] = ['en', 'hi', 'gu'];
@@ -21,7 +22,8 @@ const SCRIPT_FONT: Record<L, string> = { en: '', hi: "'Noto Sans Devanagari', ",
 
 const nak = (l: L, n: number) => (l === 'en' ? NAKSHATRA_NAMES[n - 1] : term('nakshatra', n, l));
 const rashi = (l: L, r: number) => (l === 'en' ? RASHI_NAMES[r - 1] : term('rashi', r, l));
-const planet = (l: L, n: number) => (l === 'en' ? NAK_LORD[n - 1] : term('planet', NAK_LORD[n - 1], l));
+const NODES: Record<'hi' | 'gu', Record<string, string>> = { hi: { Rahu: 'राहु', Ketu: 'केतु' }, gu: { Rahu: 'રાહુ', Ketu: 'કેતુ' } };
+const planet = (l: L, n: number) => (l === 'en' ? NAK_LORD[n - 1] : NODES[l][NAK_LORD[n - 1]] ?? term('planet', NAK_LORD[n - 1], l));
 const rashiOfPada = (n: number, p: number) => Math.floor(((n - 1) * 4 + (p - 1)) / 9) + 1;
 const rashisOf = (n: number) => [...new Set([1, 2, 3, 4].map(p => rashiOfPada(n, p)))];
 const sylText = (l: L, s: Syllable) => (l === 'en' ? s.latin : l === 'hi' ? s.deva : s.gu);
@@ -36,12 +38,15 @@ const list = (l: L, xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const strip = (s: string) => s.replace(/<[^>]+>/g, '');
 
+const distinct = (xs: NameEntry[]) => new Set(xs.map(x => `${x.en}|${x.hi}`)).size;
 interface Star { n: number; syls: Syllable[]; boys: NameEntry[][]; girls: NameEntry[][]; nb: number; ng: number; }
 const STARS: Star[] = NAKSHATRA_NAMES.map((_, i) => {
   const n = i + 1, syls = PADA_SYLLABLES[i];
   const boys = syls.map(s => namesFor(s, 'boy').boys), girls = syls.map(s => namesFor(s, 'girl').girls);
-  return { n, syls, boys, girls, nb: boys.flat().length, ng: girls.flat().length };
+  return { n, syls, boys, girls, nb: distinct(boys.flat()), ng: distinct(girls.flat()) };
 });
+/** Distinct names on all 27 star pages (boys and girls counted apart, as names.json keeps them). */
+const TOTAL_NAMES = distinct(STARS.flatMap(s => s.boys.flat())) + distinct(STARS.flatMap(s => s.girls.flat()));
 
 // ---------------------------------------------------------------- copy ----------------------------------------------------
 const C: Record<L, any> = {
@@ -58,6 +63,7 @@ const C: Record<L, any> = {
     namesH: (s: Star, p: number, y: Syllable) => `Names starting with ${y.alt ? `${y.latin} or ${y.alt.latin}` : y.latin} (${nak('en', s.n)} pada ${p})`,
     boys: 'Boy names', girls: 'Girl names',
     noBoys: 'No boy names in our list start with this syllable yet.', noGirls: 'No girl names in our list start with this syllable yet.',
+    merged: 'Names for ट, ड, ण, ठ, ढ include names starting with त, द, न, थ, ध, as printed lists do.',
     rare: 'Few names start with this syllable. Many families then choose a name from another syllable of the same nakshatra, or ask their pandit.',
     aboutH: (s: Star) => `About ${nak('en', s.n)} nakshatra`,
     lord: 'Ruling planet', nature: 'Nature',
@@ -73,13 +79,13 @@ const C: Record<L, any> = {
       [`Which rashi is ${nak('en', s.n)} nakshatra?`, rashisOf(s.n).length === 1 ? `All four padas of ${nak('en', s.n)} are in ${rashi('en', rashisOf(s.n)[0])} rashi.` : `${nak('en', s.n)} spans two rashis: ${list('en', [1, 2, 3, 4].map(p => `pada ${p} is ${rashi('en', rashiOfPada(s.n, p))}`))}.`],
       [`How do I know which pada my baby was born in?`, `You need the exact birth time and the city of birth. Enter them in ShubhDate's Naam screen: it gives the nakshatra, the pada and the one syllable to use, and tells you if the birth time is close to the change of pada.`],
       [`Is ${nak('en', s.n)} a Gand Mool nakshatra?`, GAND_MOOL.includes(s.n) ? `Yes. ${nak('en', s.n)} is one of the six Gand Mool nakshatras, and many families hold a Gand Mool shanti puja for the baby.` : `No. The six Gand Mool nakshatras are Ashwini, Ashlesha, Magha, Jyeshtha, Mula and Revati.`],
-      [`Is ShubhDate free?`, `Yes. The nakshatra, the letter, the names and the ceremony days are free, with no account. Only the printable Baby Name Report is paid.`],
+      FREE_FAQ.en,
     ],
     prev: 'Previous star', next: 'Next star', all: 'All 27 nakshatras',
     hubTitle: 'Baby Names by Nakshatra: Naming Letters for All 27 Stars | ShubhDate',
     hubDesc: 'Naming letters (nama akshar) for all 27 nakshatras, pada by pada, with boy and girl names and meanings. Find your baby\'s nakshatra free.',
     hubH1: 'Baby names by nakshatra: the naming letters of all 27 stars',
-    hubLead: `In the Hindu naming tradition each nakshatra has four padas (quarters), and each pada has its own syllable. A baby's name starts with the syllable of the pada the Moon was in at birth. Pick the nakshatra below for its letters and ${STARS.reduce((a, s) => a + s.nb + s.ng, 0)} names with meanings, or let the app work out the nakshatra from the birth time.`,
+    hubLead: `In the Hindu naming tradition each nakshatra has four padas (quarters), and each pada has its own syllable. A baby's name starts with the syllable of the pada the Moon was in at birth. Pick the nakshatra below for its letters and ${TOTAL_NAMES} names with meanings, or let the app work out the nakshatra from the birth time.`,
     hubCols: ['Nakshatra', 'Letters (pada 1 to 4)', 'Rashi'],
     hubHowH: 'How the naming letter is found',
     hubHow: [
@@ -107,6 +113,7 @@ const C: Record<L, any> = {
     namesH: (s: Star, p: number, y: Syllable) => `${y.alt ? `${y.deva} या ${y.alt.deva}` : y.deva} से शुरू होने वाले नाम (${nak('hi', s.n)} चरण ${p})`,
     boys: 'लड़कों के नाम', girls: 'लड़कियों के नाम',
     noBoys: 'हमारी सूची में अभी इस अक्षर से लड़कों का कोई नाम नहीं है।', noGirls: 'हमारी सूची में अभी इस अक्षर से लड़कियों का कोई नाम नहीं है।',
+    merged: 'ट, ड, ण, ठ, ढ के नामों में त, द, न, थ, ध से शुरू होने वाले नाम भी हैं, जैसा छपी हुई सूचियों में होता है।',
     rare: 'इस अक्षर से बहुत कम नाम शुरू होते हैं। ऐसे में कई परिवार उसी नक्षत्र के दूसरे अक्षर से नाम चुनते हैं, या पंडित जी से पूछते हैं।',
     aboutH: (s: Star) => `${nak('hi', s.n)} नक्षत्र के बारे में`,
     lord: 'स्वामी ग्रह', nature: 'स्वभाव',
@@ -122,13 +129,13 @@ const C: Record<L, any> = {
       [`${nak('hi', s.n)} नक्षत्र किस राशि में है?`, rashisOf(s.n).length === 1 ? `${nak('hi', s.n)} के चारों चरण ${rashi('hi', rashisOf(s.n)[0])} राशि में हैं।` : `${nak('hi', s.n)} दो राशियों में फैला है: ${list('hi', [1, 2, 3, 4].map(p => `चरण ${p} ${rashi('hi', rashiOfPada(s.n, p))}`))}।`],
       [`मेरे बच्चे का जन्म किस चरण में हुआ, यह कैसे जानें?`, `इसके लिए जन्म का सटीक समय और जन्म का शहर चाहिए। इन्हें ShubhDate की नाम स्क्रीन में डालें: वह नक्षत्र, चरण और नाम का एक अक्षर बताती है, और यह भी कि जन्म का समय चरण बदलने के पास तो नहीं।`],
       [`क्या ${nak('hi', s.n)} गंडमूल नक्षत्र है?`, GAND_MOOL.includes(s.n) ? `हाँ। ${nak('hi', s.n)} छह गंडमूल नक्षत्रों में से एक है, और कई परिवार बच्चे के लिए गंडमूल शांति पूजा करते हैं।` : `नहीं। छह गंडमूल नक्षत्र हैं: अश्विनी, आश्लेषा, मघा, ज्येष्ठा, मूल और रेवती।`],
-      [`क्या ShubhDate मुफ़्त है?`, `हाँ। नक्षत्र, अक्षर, नाम और नामकरण के दिन मुफ़्त हैं, बिना खाते के। केवल प्रिंट करने लायक नामकरण रिपोर्ट सशुल्क है।`],
+      FREE_FAQ.hi,
     ],
     prev: 'पिछला नक्षत्र', next: 'अगला नक्षत्र', all: 'सभी 27 नक्षत्र',
     hubTitle: 'नक्षत्र से शिशु के नाम: सभी 27 नक्षत्रों के नामाक्षर | ShubhDate',
     hubDesc: 'सभी 27 नक्षत्रों के नामाक्षर, चरण के अनुसार, लड़कों और लड़कियों के नाम अर्थ के साथ। अपने बच्चे का नक्षत्र मुफ़्त जानें।',
     hubH1: 'नक्षत्र से शिशु के नाम: सभी 27 नक्षत्रों के नामाक्षर',
-    hubLead: `हिंदू नामकरण की परंपरा में हर नक्षत्र के चार चरण होते हैं, और हर चरण का अपना अक्षर। बच्चे का नाम उस चरण के अक्षर से शुरू होता है जिसमें जन्म के समय चंद्रमा था। नीचे नक्षत्र चुनें और उसके अक्षर और अर्थ सहित नाम देखें (कुल ${STARS.reduce((a, s) => a + s.nb + s.ng, 0)} नाम), या ऐप को जन्म समय से नक्षत्र निकालने दें।`,
+    hubLead: `हिंदू नामकरण की परंपरा में हर नक्षत्र के चार चरण होते हैं, और हर चरण का अपना अक्षर। बच्चे का नाम उस चरण के अक्षर से शुरू होता है जिसमें जन्म के समय चंद्रमा था। नीचे नक्षत्र चुनें और उसके अक्षर और अर्थ सहित नाम देखें (कुल ${TOTAL_NAMES} नाम), या ऐप को जन्म समय से नक्षत्र निकालने दें।`,
     hubCols: ['नक्षत्र', 'अक्षर (चरण 1 से 4)', 'राशि'],
     hubHowH: 'नाम का अक्षर कैसे निकलता है',
     hubHow: [
@@ -156,6 +163,7 @@ const C: Record<L, any> = {
     namesH: (s: Star, p: number, y: Syllable) => `${y.alt ? `${y.gu} અથવા ${y.alt.gu}` : y.gu} પરથી શરૂ થતાં નામ (${nak('gu', s.n)} ચરણ ${p})`,
     boys: 'છોકરાઓનાં નામ', girls: 'છોકરીઓનાં નામ',
     noBoys: 'અમારી યાદીમાં હજુ આ અક્ષરથી છોકરાઓનું કોઈ નામ નથી.', noGirls: 'અમારી યાદીમાં હજુ આ અક્ષરથી છોકરીઓનું કોઈ નામ નથી.',
+    merged: 'ટ, ડ, ણ, ઠ, ઢનાં નામોમાં ત, દ, ન, થ, ધથી શરૂ થતાં નામ પણ છે, જેમ છાપેલી યાદીઓમાં હોય છે.',
     rare: 'આ અક્ષરથી બહુ ઓછાં નામ શરૂ થાય છે. ત્યારે ઘણા પરિવાર એ જ નક્ષત્રના બીજા અક્ષરથી નામ પસંદ કરે છે, અથવા ગોરમહારાજને પૂછે છે.',
     aboutH: (s: Star) => `${nak('gu', s.n)} નક્ષત્ર વિશે`,
     lord: 'સ્વામી ગ્રહ', nature: 'સ્વભાવ',
@@ -171,13 +179,13 @@ const C: Record<L, any> = {
       [`${nak('gu', s.n)} નક્ષત્ર કઈ રાશિમાં છે?`, rashisOf(s.n).length === 1 ? `${nak('gu', s.n)}ના ચારેય ચરણ ${rashi('gu', rashisOf(s.n)[0])} રાશિમાં છે.` : `${nak('gu', s.n)} બે રાશિમાં ફેલાયેલું છે: ${list('gu', [1, 2, 3, 4].map(p => `ચરણ ${p} ${rashi('gu', rashiOfPada(s.n, p))}`))}.`],
       [`મારા બાળકનો જન્મ કયા ચરણમાં થયો તે કેવી રીતે જાણું?`, `તે માટે જન્મનો ચોક્કસ સમય અને જન્મનું શહેર જોઈએ. તે ShubhDateની નામ સ્ક્રીનમાં નાખો: તે નક્ષત્ર, ચરણ અને નામનો એક અક્ષર આપે છે, અને જન્મનો સમય ચરણ બદલાવાની નજીક હોય તો તે પણ કહે છે.`],
       [`${nak('gu', s.n)} ગંડમૂળ નક્ષત્ર છે?`, GAND_MOOL.includes(s.n) ? `હા. ${nak('gu', s.n)} છ ગંડમૂળ નક્ષત્રોમાંનું એક છે, અને ઘણા પરિવાર બાળક માટે ગંડમૂળ શાંતિ પૂજા કરાવે છે.` : `ના. છ ગંડમૂળ નક્ષત્ર છે: અશ્વિની, આશ્લેષા, મઘા, જ્યેષ્ઠા, મૂળ અને રેવતી.`],
-      [`ShubhDate મફત છે?`, `હા. નક્ષત્ર, અક્ષર, નામ અને નામકરણના દિવસ મફત છે, ખાતા વગર. માત્ર છાપી શકાય એવો નામકરણ રિપોર્ટ પૈસાથી છે.`],
+      FREE_FAQ.gu,
     ],
     prev: 'પાછલું નક્ષત્ર', next: 'પછીનું નક્ષત્ર', all: 'બધાં 27 નક્ષત્ર',
     hubTitle: 'નક્ષત્ર પ્રમાણે બાળકનાં નામ: બધાં 27 નક્ષત્રના નામાક્ષર | ShubhDate',
     hubDesc: 'બધાં 27 નક્ષત્રના નામાક્ષર, ચરણ પ્રમાણે, છોકરાઓ અને છોકરીઓનાં નામ અર્થ સાથે. તમારા બાળકનું નક્ષત્ર મફત જાણો.',
     hubH1: 'નક્ષત્ર પ્રમાણે બાળકનાં નામ: બધાં 27 નક્ષત્રના નામાક્ષર',
-    hubLead: `હિંદુ નામકરણની પરંપરામાં દરેક નક્ષત્રના ચાર ચરણ હોય છે, અને દરેક ચરણનો પોતાનો અક્ષર. બાળકનું નામ તે ચરણના અક્ષરથી શરૂ થાય છે જેમાં જન્મ સમયે ચંદ્ર હતો. નીચે નક્ષત્ર પસંદ કરો અને તેના અક્ષર અને અર્થ સાથે નામ જુઓ (કુલ ${STARS.reduce((a, s) => a + s.nb + s.ng, 0)} નામ), અથવા ઍપને જન્મ સમય પરથી નક્ષત્ર કાઢવા દો.`,
+    hubLead: `હિંદુ નામકરણની પરંપરામાં દરેક નક્ષત્રના ચાર ચરણ હોય છે, અને દરેક ચરણનો પોતાનો અક્ષર. બાળકનું નામ તે ચરણના અક્ષરથી શરૂ થાય છે જેમાં જન્મ સમયે ચંદ્ર હતો. નીચે નક્ષત્ર પસંદ કરો અને તેના અક્ષર અને અર્થ સાથે નામ જુઓ (કુલ ${TOTAL_NAMES} નામ), અથવા ઍપને જન્મ સમય પરથી નક્ષત્ર કાઢવા દો.`,
     hubCols: ['નક્ષત્ર', 'અક્ષર (ચરણ 1થી 4)', 'રાશિ'],
     hubHowH: 'નામનો અક્ષર કેવી રીતે નીકળે છે',
     hubHow: [
@@ -306,6 +314,7 @@ function starPage(l: L, s: Star): string {
   const sylRows = s.syls.map((y, i) => `        <tr><td>${c.padaN(i + 1)}</td><td class="n">${sylFull(l, y)}</td><td>${rashi(l, rashiOfPada(s.n, i + 1))}</td></tr>`).join('\n');
   const sections = s.syls.map((y, i) => {
     const rare = !s.boys[i].length && !s.girls[i].length ? `\n  <p class="note">${c.rare}</p>` : '';
+    const merged = [y, y.alt].some(x => x && /^[टडणठढ]/.test(x.deva)) ? `\n  <p class="note">${c.merged}</p>` : '';
     return `
   <h2 id="p${i + 1}">${c.namesH(s, i + 1, y)}</h2>
   <div class="card">
@@ -313,7 +322,7 @@ function starPage(l: L, s: Star): string {
 ${nameTable(l, c.boys, s.boys[i], c.noBoys)}
 ${nameTable(l, c.girls, s.girls[i], c.noGirls)}
     </div>
-  </div>${rare}`;
+  </div>${merged}${rare}`;
   }).join('\n');
   const body = `  <p class="crumbs"><a href="../">${c.crumbs}</a> › ${nak(l, s.n)}</p>
   <h1>${c.starH1(s)}</h1>

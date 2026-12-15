@@ -13,7 +13,11 @@ import { RASHI_NAMES, NAKSHATRA_NAMES, YOGA_NAMES, MASA_NAMES, RITU_NAMES, SAMVA
 import TERMS from '../i18n/terms.json' with { type: 'json' };
 
 export type Family = 'west' | 'north' | 'south';
-export interface ReportOptions { lang: Lang; names?: { person1?: string; person2?: string }; family?: Family; }
+export type MonthSystem = 'amanta' | 'purnimanta';
+/** monthSystem: the user's own month system (Settings). The month names on the report, its sankalpa and the pandit
+ *  page follow it; without it, Purnimanta in the north and Amanta elsewhere (review 2026-12-12, B5 item 23: a
+ *  diaspora family on Purnimanta got a report computed and labelled Amanta). */
+export interface ReportOptions { lang: Lang; names?: { person1?: string; person2?: string }; family?: Family; monthSystem?: MonthSystem; }
 
 export interface RWin { start: string; end: string; }
 export interface RSpan { name: string; label: string; start: string; end: string; }
@@ -106,9 +110,9 @@ function limbsAt(p: PanchangDay, at: Date): ReportLimb[] {
   ];
 }
 
-function reportDay(d: DayResult, r: MuhurtaResult, ex: ReturnType<typeof explain>, idx: number, lang: Lang): { day: ReportDay; p: PanchangDay } {
+function reportDay(d: DayResult, r: MuhurtaResult, ex: ReturnType<typeof explain>, idx: number, lang: Lang, monthSystem: MonthSystem): { day: ReportDay; p: PanchangDay } {
   const req = r.request; const region = req.region ?? 'north';
-  const p = panchang(d.date, req.place, { sunrise: req.sunrise, region });
+  const p = panchang(d.date, req.place, { sunrise: req.sunrise, region, monthSystem });
   const k = kala(p);
   const flags: Flag[] = dayFlags(p, { region, kala: k });
   const L = (kind: any, v: any) => term(kind, v, lang);
@@ -149,9 +153,10 @@ export function buildReport(req: MuhurtaRequest, opts: ReportOptions): ReportMod
   const family = familyOf(req, opts.family);
   const yearSystem: 'shaka' | 'vikram' | 'gujarati' = family === 'west' ? 'gujarati' : family === 'south' ? 'shaka' : 'vikram';
   const region = req.region ?? 'north';
-  const monthSystem: 'amanta' | 'purnimanta' = region === 'north' ? 'purnimanta' : 'amanta';
+  const asked = opts.monthSystem ?? (req as { monthSystem?: unknown }).monthSystem;
+  const monthSystem: MonthSystem = asked === 'amanta' || asked === 'purnimanta' ? asked : region === 'north' ? 'purnimanta' : 'amanta';
   const days: ReportDay[] = []; const pds: PanchangDay[] = [];
-  r.days.forEach((d, i) => { const { day, p } = reportDay(d, r, ex, i, lang); days.push(day); pds.push(p); });
+  r.days.forEach((d, i) => { const { day, p } = reportDay(d, r, ex, i, lang, monthSystem); days.push(day); pds.push(p); });
   const best = (d: ReportDay) => d.windows.reduce((a, b) => (b.score > a.score ? b : a), d.windows[0]);
   const summary = days.map(d => { const w = best(d); return { date: d.date, start: w.start, end: w.end, score: w.score, nakshatra: w.nakshatra, tithi: w.tithi, choghadiya: w.choghadiya, headline: d.headline }; });
   const sank = pds.map(p => { const s = sankalpa(p, { yearSystem }); return { date: p.date, yearSystem, devanagari: s.devanagari, iast: s.iast }; });

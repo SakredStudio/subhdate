@@ -12,9 +12,11 @@ permissions:
   pages: write
   id-token: write
 
+# Each event and branch has its own group, so a pull request never cancels a main run (review B12/19).
+# A newer push to the same PR cancels the older PR run; main runs are never cancelled.
 concurrency:
-  group: pages
-  cancel-in-progress: true
+  group: build-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
@@ -40,6 +42,10 @@ jobs:
     if: github.event_name != 'pull_request'
     needs: build
     runs-on: ubuntu-latest
+    # Deploys run one at a time and are never cancelled mid-flight (as in GitHub's Pages starter workflow).
+    concurrency:
+      group: pages-deploy
+      cancel-in-progress: false
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

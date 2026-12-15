@@ -122,7 +122,17 @@ export function dayFlags(day: PanchangDay, opts: FlagOptions = {}): Flag[] {
   const o = ord(am.index, t0.num);
   if (am.adhika) push({ id: 'adhika_masa', kind: 'inauspicious', scope: 'month', params: { masa: am.name }, source: 'research/02 §2.3 [P] Wikipedia Adhika-masa; [S] panchangbodh: shubha karya barred' });
   if (am.kshaya) push({ id: 'kshaya_masa', kind: 'inauspicious', scope: 'month', params: { masa: am.name }, source: 'research/02 §2.3 [P] Wikipedia Adhika-masa' });
-  if (T.kharmas.sunRashis.includes(day.sunRashi.index)) push({ id: 'kharmas', kind: 'inauspicious', scope: 'month', params: { sunRashi: day.sunRashi.name }, source: T.kharmas.source });
+  // Kharmas: the Sun in Dhanu or Meena, judged from the Sun itself. On a sankranti day the Sun changes sign between
+  // sunrise and next sunrise (Meena sankranti 2027 is about 07:00 IST on 15 March), so the flag is then a window that
+  // ends or starts at the ingress, not a whole-day flag read at sunrise (review 2026-12-12 B5 item 35).
+  {
+    const ing = sunIngressWithin(sr, nsr);
+    const r0 = day.sunRashi.index, r1 = ing ? (r0 % 12) + 1 : r0;
+    const k0 = T.kharmas.sunRashis.includes(r0), k1 = T.kharmas.sunRashis.includes(r1);
+    if (k0 && k1) push({ id: 'kharmas', kind: 'inauspicious', scope: 'month', params: { sunRashi: day.sunRashi.name }, source: T.kharmas.source });
+    else if (ing && k0) push({ id: 'kharmas', kind: 'inauspicious', scope: 'window', window: { start: sr, end: ing }, params: { sunRashi: day.sunRashi.name, ends: ing.toISOString() }, source: T.kharmas.source });
+    else if (ing && k1) push({ id: 'kharmas', kind: 'inauspicious', scope: 'window', window: { start: ing, end: nsr }, params: { sunRashi: RASHI_NAMES[r1 - 1], starts: ing.toISOString() }, source: T.kharmas.source });
+  }
   const c = T.chaturmas; if (o >= ord(c.from.masa, c.from.tithi) && o < ord(c.to.masa, c.to.tithi)) push({ id: 'chaturmas', kind: 'inauspicious', scope: 'month', source: c.source });
   const h = T.holashtak; if (am.index === h.masa && t0.num >= h.fromTithi && t0.num <= h.toTithi) push({ id: 'holashtak', kind: 'inauspicious', scope: 'day', source: h.source });
   const pp = T.pitruPaksha; if (am.index === pp.masa && t0.num >= pp.fromTithi && t0.num <= pp.toTithi) push({ id: 'pitru_paksha', kind: 'inauspicious', scope: 'day', source: pp.source });
@@ -186,6 +196,17 @@ export function dayFlags(day: PanchangDay, opts: FlagOptions = {}): Flag[] {
   push({ id: 'brahma_muhurta', kind: 'auspicious', scope: 'window', window: kalaT.brahmaMuhurta, source: kalaT.sources.brahmaMuhurta });
   push({ id: 'pradosha', kind: 'info', scope: 'window', window: kalaT.pradosha, source: kalaT.sources.pradosha });
   return out;
+}
+
+/** The instant in [from, to) where the Sun enters the next sidereal sign, or null when it stays in one sign.
+ *  The Sun moves about 1° a day, so a Vedic day holds at most one ingress. */
+export function sunIngressWithin(from: Date, to: Date): Date | null {
+  const s0 = sunSidereal(from);
+  const r0 = Math.min(11, Math.floor(s0 / 30));
+  const target = (r0 + 1) * 30;
+  const hours = (to.getTime() - from.getTime()) / 3600000;
+  const t = searchIncreasingAngle(sunSidereal, target, from, hours / 24 + 0.01, 24);
+  return t && t.getTime() >= from.getTime() && t.getTime() < to.getTime() ? t : null;
 }
 
 /** Flags that apply at instant `t` (day/month flags always, window flags only when inside). */

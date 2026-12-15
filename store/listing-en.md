@@ -21,7 +21,7 @@ FIND A MUHURTA
 Choose an event, a date range and a city, and ShubhDate ranks the days and the windows within each day: wedding (vivaha), house entry (griha pravesh), engagement, vehicle purchase, business opening, naming, first feeding, mundan, travel, new job, exam or interview, bhoomi puja. Every window lists which classical rules hold in its favour and which count against it. Add your birth details to include Tara bala and Chandra bala; they stay on your phone.
 
 KUNDLI MATCHING (GUNA MILAN)
-Enter the bride's and groom's births. ShubhDate scores all 8 kootas out of 36, the raw score as Drik Panchang shows it (checked on 245 pairs), with Nadi and Bhakoot dosha and their cancellations, and Mangal dosha for each person. Both births stay on your phone.
+Enter the bride's and groom's births. ShubhDate scores all 8 kootas out of 36 the way Drik Panchang does (checked on 245 test pairs, Dec 2026), with Nadi and Bhakoot dosha and their cancellations, and Mangal dosha for each person. Both births stay on your phone.
 
 FESTIVALS BY RULE, NOT BY LIST
 Diwali, Dhanteras, Karwa Chauth, Govardhan, Bhai Dooj, Devutthani Ekadashi, Makar Sankranti, Vasant Panchami, Maha Shivaratri, Holi and every Ekadashi are computed for your city from the panchang rules, with the puja window and the moonrise where the tradition defines one.
@@ -41,10 +41,10 @@ HONEST BY DESIGN
 • Treat the results as a shortlist. Your family purohit knows your gotra, sutak and kula-achara, which no app can.
 
 LANGUAGES
-Hindi, Gujarati, English and Hinglish in full; Marathi, Tamil, Telugu, Bengali and Kannada interface in beta.
+Hindi, Gujarati and English in full; Hinglish mostly; Marathi, Tamil, Telugu, Bengali and Kannada menus only (beta).
 
 PRIVACY
-No account, no ads, no tracking. Only anonymous counts are kept, never anything that identifies you. Birth details never leave your phone. Works offline after the first open. Optional festival reminders, when you turn them on, store only your push endpoint, city coordinates and language.
+No account, no ads, no tracking. Use is counted only as anonymous daily totals. Birth details never leave your phone. A purchase keeps a random device id, product, order number and time, never your name or email. Reminders, if on, keep your push endpoint, city, time zone, language and topics.
 
 ShubhDate is made by Sakred Studio in Toronto for families in India and across the diaspora. It does not predict outcomes; it reads the panchang the way a careful pandit would and shows you its reasons.
 
