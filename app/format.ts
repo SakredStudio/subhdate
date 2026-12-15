@@ -20,6 +20,12 @@ export function humanSource(s: string): string {
 /** A calendar date ("2027-01-15") as text, e.g. "Fri, 15 Jan 2027". The date is a day, not an instant, so it is
  *  printed in UTC, where it was built: formatting in the phone's own zone printed the next day at UTC+12/+13
  *  (New Zealand, Fiji). Review 12 Dec 2026, A1. */
+/** Today's date (YYYY-MM-DD) on the device's own calendar, not UTC: in Toronto after 7 p.m. (8 p.m. in summer) UTC is
+ *  already tomorrow, and in India before 5:30 a.m. it is still yesterday (review 2026-12-12, Shagun date slips). */
+export function localIsoDate(d: Date = new Date()): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
 export function fmtIsoDate(iso: string, lang: string): string {
   const [y, m, d] = iso.split('-').map(Number);
   const locale = lang === 'hi' || lang === 'mr' ? 'hi-IN' : lang === 'gu' ? 'gu-IN' : 'en-GB';

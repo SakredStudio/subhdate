@@ -2,6 +2,7 @@
 // Loaded on demand (dynamic import) so the 500 KB library never enters the app shell.
 // Limitation: Helvetica only covers Latin-1; names in Devanagari/Gujarati are replaced by '?' and a note is printed
 // (next step: fontkit + Noto fonts). The in-app register keeps the original spelling.
+import { localIsoDate } from '../format.ts';
 import { registerRows, fmtAmount, fmtTotals, type ShagunEvent, type ShagunGift, type Currency } from '../../engine/shagun.ts';
 
 const A4: [number, number] = [595.28, 841.89];
@@ -43,7 +44,7 @@ export async function buildRegisterPdf(events: ShagunEvent[], gifts: ShagunGift[
   // cover line
   text('ShubhDate', M, 9, bold, GOLD); y -= 20;
   text(L.title, M, 22, bold, MAROON); y -= 14;
-  text(new Date().toISOString().slice(0, 10), M, 9, font, MUTED); y -= 18;
+  text(localIsoDate(), M, 9, font, MUTED); y -= 18;
   const cols = { n: M, giver: M + 28, family: M + 190, kind: M + 330, amount: M + 470, note: M + 190 };
   const sorted = [...events].sort((a, b) => b.date.localeCompare(a.date));
   for (const ev of sorted) {

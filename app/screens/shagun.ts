@@ -3,6 +3,7 @@
 // shagun_pro one-time unlock (Play Billing inside the TWA) lifts both limits. The web shows the "coming in an update"
 // line, never a paywall. Thank-you messages open WhatsApp with a text that carries "via ShubhDate".
 import { db } from '../db.ts';
+import { localIsoDate } from '../format.ts';
 import { isPlayBillingAvailable, listProducts, purchase, restorePurchases, formatPrice, PurchaseError } from '../billing.ts';
 import { EVENT_TYPES, CURRENCIES, GIFT_KINDS, FREE_EVENTS, FREE_GIFTS, newId, sortEvents, sortGifts, searchGifts, totalsByCurrency, fmtTotals, fmtAmount, reciprocate, netTotals, withinFree, exportJson, parseImport, mergeImport, thankYouText, waLink, ImportError, type ShagunEvent, type ShagunGift, type Currency, type GiftKind, type ShagunEventType } from '../../engine/shagun.ts';
 
@@ -18,7 +19,7 @@ export interface ShagunCtx {
 }
 const EV_ICON: Record<ShagunEventType, string> = { wedding: '💍', engagement: '💐', baby_shower: '👶', griha_pravesh: '🏠', other: '🎁' };
 const KIND_ICON: Record<GiftKind, string> = { cash: '💵', gold: '✨', item: '🎁' };
-const todayIso = () => new Date().toISOString().slice(0, 10);
+const todayIso = () => localIsoDate();
 const HOST_KEY = 'shubhdate.shagun.host';
 
 async function load() { const [events, gifts] = await Promise.all([db.shagunEvents(), db.shagunGifts()]); return { events: sortEvents(events), gifts: sortGifts(gifts) }; }
