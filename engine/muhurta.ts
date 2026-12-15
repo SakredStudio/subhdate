@@ -3,6 +3,7 @@
 // and tests can assert on codes. Every rule carries a `source`.
 
 import type { Place, SunriseConvention } from './astro.ts';
+import { moonSidereal } from './astro.ts';
 import { panchang, spanAt, type PanchangDay, type Region } from './panchanga.ts';
 import { kala, windowAt, type KalaTable } from './kala.ts';
 import { dayFlags, flagsAt, type Flag } from './flags.ts';
@@ -166,7 +167,9 @@ export function scoreDay(pack: Pack, date: string, req: MuhurtaRequest, pers?: P
     const active = flagsAt(flags, mid);
     const chog = windowAt([...k.choghadiya.day, ...k.choghadiya.night], mid);
     const hr = windowAt([...k.hora.day, ...k.hora.night], mid);
-    const pada = nak.atSunrise ? nak.pada : Math.floor((((mid.getTime() - nak.start.getTime()) / (nak.end.getTime() - nak.start.getTime())) * 4)) + 1;
+    // pada at this slot, from the Moon itself: the sunrise span keeps its sunrise pada all day, so a Magha or Mula
+    // day that starts in pada 1 kept the first-pada penalty into pada 2-4 (review 2026-12-12 R12; same fix as R13)
+    const pada = Math.min(4, Math.floor((moonSidereal(mid) % (360 / 27)) / (360 / 108)) + 1);
     const ctx: Ctx = {
       flags: new Set(active.map(f => f.id)), flagList: active,
       nakshatra: nak.num, pada, tithi15: ((ti.num - 1) % 15) + 1, tithiNum: ti.num, paksha: ti.paksha, vara: p.vara.short,
