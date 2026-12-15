@@ -288,11 +288,19 @@ async function sendPush(env: Env, sub: SubRow, payload: PushPayload): Promise<'s
 }
 const localDate = (d: Date, tz: string) => new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(d);
 const addDays = (iso: string, n: number) => { const [y, m, d] = iso.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10); };
-export async function runReminders(env: Env): Promise<{ checked: number; due: number; sent: number }> {
+/** Reminders go out in the evening of the day before, from this local hour on (the cron runs every hour). */
+export const REMINDER_LOCAL_HOUR = 18;
+const localHour = (d: Date, tz: string) => Number(new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: 'numeric', hourCycle: 'h23' }).format(d));
+export async function runReminders(env: Env, now: Date = new Date()): Promise<{ checked: number; due: number; sent: number }> {
   const subs = (await env.DB.prepare('SELECT * FROM push_subscriptions').all<SubRow>()).results;
   let due = 0, sent = 0;
   for (const s of subs) {
-    const today = localDate(new Date(), s.tz); const tomorrow = addDays(today, 1);
+    // before 18:00 local nothing is sent; the first hourly run from 18:00 on sends, later runs that evening retry
+    // what failed (reminders_sent keeps each reminder to one). Before 15 Dec 2026 the cron ran every 6 hours from
+    // UTC midnight, so reminders arrived in the night (review 2026-12-12 B7).
+    let hour: number; try { hour = localHour(now, s.tz); } catch { continue; }
+    if (hour < REMINDER_LOCAL_HOUR) continue;
+    const today = localDate(now, s.tz); const tomorrow = addDays(today, 1);
     const topics = new Set(s.topics.split(','));
     let list: ReturnType<typeof festivals> = [];
     try { list = festivals(today, tomorrow, { lat: s.lat, lon: s.lon, tz: s.tz }, { region: s.region as any }); } catch { continue; }

@@ -15,7 +15,7 @@ database_name = "shubhdate"
 database_id = "775e542c-d60d-4b38-905d-de84c57a9830"
 
 [triggers]
-crons = ["0 */6 * * *"]
+crons = ["0 * * * *"] # hourly: festival reminders go out from 18:00 local on the day before (src/index.ts runReminders)
 
 [vars]
 PACKAGE_NAME = "com.sakredstudio.shubhdate"
