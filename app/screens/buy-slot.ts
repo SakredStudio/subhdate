@@ -6,6 +6,7 @@ import { isPlayBillingAvailable, listProducts, purchase, restorePurchases, refre
 import { loadEntitlement, type Sku, type Entitlement } from '../entitlement.ts';
 import type { WebShop, BackScreen } from '../webpay.ts';
 import { webBuyHtml, wireWebBuy } from './web-buy.ts';
+import { OPEN_APP_URL } from '../play-detect.ts';
 
 type T = (k: string, p?: Record<string, string | number>) => string;
 /** What went wrong with a purchase or its confirmation, and how to try the same thing again. */
@@ -14,16 +15,17 @@ export interface PayErr {
   /** 'start': the payment page never opened, so nothing was paid. Otherwise a payment may exist and was not confirmed. */
   stage?: 'start';
 }
-export type Offer = { kind: 'play'; products: ProductDetails[] } | { kind: 'web'; shop: WebShop } | { kind: 'failed' } | { kind: 'none' };
+export type Offer = { kind: 'play'; products: ProductDetails[] } | { kind: 'web'; shop: WebShop } | { kind: 'app' } | { kind: 'failed' } | { kind: 'none' };
 
 /** Where this report can be bought right now. `webShop` rejects when the website's prices could not be loaded, or
- *  when this is the Play app without its billing bridge; it resolves null when the website sells nothing. */
-export async function loadOffer(ids: Sku[], webShop?: () => Promise<WebShop | null>): Promise<Offer> {
+ *  when this is the Play app without its billing bridge; it resolves null when the website sells nothing. It rejects
+ *  with code 'use_app' on the website in Chrome on a phone that has the Play app: the buyer buys in the app. */
+export async function loadOffer(ids: Sku[], webShop?: () => Promise<WebShop | null>, billing: () => Promise<boolean> = isPlayBillingAvailable, list: (ids: Sku[]) => Promise<ProductDetails[]> = listProducts): Promise<Offer> {
   try {
-    if (await isPlayBillingAvailable()) { const products = await listProducts(ids); return products.length ? { kind: 'play', products } : { kind: 'failed' }; }
+    if (await billing()) { const products = await list(ids); return products.length ? { kind: 'play', products } : { kind: 'failed' }; }
   } catch { return { kind: 'failed' }; }
   try { const shop = (await webShop?.()) ?? null; return shop ? { kind: 'web', shop } : { kind: 'none' }; }
-  catch { return { kind: 'failed' }; }
+  catch (e: any) { return e?.code === 'use_app' ? { kind: 'app' } : { kind: 'failed' }; }
 }
 
 /** How much of one product the device's entitlement shows, as a number that only grows when a purchase of it lands:
@@ -135,6 +137,10 @@ export async function fillBuySlot(o: BuySlotOpts): Promise<void> {
   if (offer.kind === 'web') {
     const html = webBuyHtml(offer.shop, o.single, o.singleLabelKey, t, o.scopeKey);
     if (html) { slot.innerHTML = html; wireWebBuy(slot, offer.shop, o.back, { t, toast: o.toast, payError: o.payError, onUnlocked: o.onUnlocked }); return; }
+  }
+  if (offer.kind === 'app') {
+    slot.innerHTML = `<p class="small muted">${t('buy.useApp')}</p>${row(`<a class="btn btn-gold btn-small" data-open-app href="${OPEN_APP_URL}">${t('buy.openApp')}</a>`)}`;
+    return;
   }
   if (offer.kind === 'failed') {
     slot.innerHTML = `<p class="small muted">${t('buy.failed')}</p>${row(`<button class="btn btn-outline btn-small" data-retry type="button">${t('buy.retry')}</button>`)}`;

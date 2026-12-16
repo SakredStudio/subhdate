@@ -14,7 +14,7 @@ import { renderShagun } from './screens/shagun.ts';
 import { humanSource, fmtIsoDate } from './format.ts';
 import { isEntitled, isReportUnlocked as reportUnlockedFor, reportAccess, creditsRemaining, useStore, consumeReport, listMyReports, type MyReport, type ReportAccess } from './entitlement.ts';
 import { refreshIfStale, restorePurchases, restoreSilently, playBillingState, isAndroidWebView, markBought, forgetDevice, openManageSubscriptions, PurchaseError } from './billing.ts';
-import { playAppDetector, TWA_FLAG, type PlayAppState } from './play-detect.ts';
+import { playAppDetector, chromeTabWithApp, TWA_FLAG, type PlayAppState } from './play-detect.ts';
 import { searchMatchesSettings, searchedPlace, deepMonthSearch } from './muhurta-search.ts';
 import { loadEntitlement } from './entitlement.ts';
 import { rollToday } from './today-clock.ts';
@@ -610,7 +610,12 @@ const PENDING_REQ_KEY = 'shubhdate.pendingReq';
 async function webShop(): Promise<WebShop | null> {
   // A screen asks for the website's shop only when Play Billing gave it nothing. Inside the Play app that is a
   // failure to load prices, never a reason to show Stripe (buy-slot.ts shows "could not load, try again").
-  if (await isPlayApp()) throw new PurchaseError('PlayBillingUnavailable');
+  if (await isPlayApp()) {
+    // The website in Chrome on a phone that has the Play app: point to the app, not "check your connection".
+    const inBrowserTab = (() => { try { return matchMedia('(display-mode: browser)').matches; } catch { return false; } })();
+    if (chromeTabWithApp({ referrer: document.referrer, search: location.search, local, inBrowserTab })) throw new PurchaseError('use_app');
+    throw new PurchaseError('PlayBillingUnavailable');
+  }
   const o = await webOffer();
   if (o.failed) throw new PurchaseError('offline');
   if (!o.enabled) return null;

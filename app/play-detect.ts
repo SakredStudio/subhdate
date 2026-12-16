@@ -41,6 +41,16 @@ export function playAppMarked(env: PlayEnv): boolean {
   try { kept = env.local?.getItem(TWA_FLAG) === '1'; } catch { /* storage blocked */ }
   return kept || env.isWebView(env.ua);
 }
+/** The website in a Chrome tab on a phone that has the Play app: only the kept flag says "Play app" (it was written
+ *  by the app, which shares Chrome's storage); this page has no start marker, no own-app referrer and runs in a
+ *  normal browser tab (the Play app runs "standalone"). Nothing can be bought in the tab, so the buy block offers to
+ *  open the app instead of a false "check your connection". Soul's phone test, 15 Dec 2026. */
+export function chromeTabWithApp(env: Pick<PlayEnv, 'referrer' | 'search' | 'local'> & { inBrowserTab: boolean }): boolean {
+  if (!env.inBrowserTab || hasStartMarker(env.search) || isOwnAppReferrer(env.referrer)) return false;
+  try { return env.local?.getItem(TWA_FLAG) === '1'; } catch { return false; }
+}
+/** Opens the installed Play app from Chrome on Android (an intent link); without the app, Chrome goes to its Play page. */
+export const OPEN_APP_URL = `intent://shubhdate.sakredstudio.ca/?${TWA_START_PARAM}=${TWA_START_VALUE}#Intent;scheme=https;package=com.sakredstudio.shubhdate;S.browser_fallback_url=${encodeURIComponent('https://play.google.com/store/apps/details?id=com.sakredstudio.shubhdate')};end`;
 /** A cached answer per page load. 'unknown' (a slow billing bridge) is never cached. */
 export function playAppDetector(env: () => PlayEnv): () => Promise<PlayAppState> {
   let known: 'yes' | 'no' | null = null;
