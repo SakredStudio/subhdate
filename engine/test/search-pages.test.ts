@@ -122,6 +122,14 @@ describe('privacy wording matches the purchase code', () => {
     for (const s of [privacy, about]) expect(s).not.toMatch(/never receives|only a one-way hash of the token and that id|The only network requests/);
     expect(privacy).toContain('Effective 2026-12-15');
   });
+  it('the refunds page and the Stripe checkout terms carry the company phone number', () => {
+    const refunds = read('public/refunds.html');
+    expect(refunds.match(/365-517-0055/g)?.length).toBe(2);
+    expect(refunds).toContain('href="tel:+13655170055"');
+    const terms = read('worker/src/web.ts').match(/CHECKOUT_TERMS = '([^']*)'/)?.[1] ?? '';
+    expect(terms).toContain('office@sakredstudio.ca, 365-517-0055.');
+    expect(terms.length).toBeLessThanOrEqual(1200); // Stripe's limit for the note above the Pay button
+  });
   it('refunds, listing and Data safety no longer understate it', () => {
     expect(read('public/refunds.html')).not.toMatch(/contains no personal details/);
     expect(read('store/listing-en.md')).not.toMatch(/Only anonymous counts are kept/);
