@@ -1,9 +1,11 @@
 // The three kundli matching pages (public/kundli-matching, public/hi/kundli-milan, public/gu/guna-melap) are written by
 // hand, but their FAQ is built here from ONE list per language: the visible <details> block AND the FAQPage JSON-LD.
 // Google requires marked-up questions to be on the page, word for word (review C5).
-// Run: node tools/dev/kundli-faq.ts   (rewrites only the FAQ parts of the three pages)
+// The block of links just above the footer (the other guides, the studio page, Sakred Graha) is written here too, from
+// guidesBlock() in page-copy.ts, so these three pages carry the same block as the generated ones.
+// Run: node tools/dev/kundli-faq.ts   (rewrites only the FAQ parts and that block of the three pages)
 import { readFileSync, writeFileSync } from 'node:fs';
-import { FREE_FAQ, type L } from './page-copy.ts';
+import { FREE_FAQ, guidesBlock, type L } from './page-copy.ts';
 
 const PAGE: Record<L, string> = { en: 'public/kundli-matching/index.html', hi: 'public/hi/kundli-milan/index.html', gu: 'public/gu/guna-melap/index.html' };
 
@@ -50,11 +52,20 @@ export function withFaq(html: string, faq: [string, string][]): string {
   return html.replace(LD, `$1${json.replace(/\$/g, '$$$$')}$3`).replace(DETAILS, details.replace(/\$/g, '$$$$'));
 }
 
+const GUIDES_BLOCK = /  <aside class="guides">[\s\S]*?<\/aside>\n\n/;
+/** Put the guides block just above the footer, replacing the one already there. */
+export function withGuides(html: string, l: L): string {
+  const block = `${guidesBlock(l, 'kundli', l === 'en' ? '../' : '../../')}\n\n`;
+  if (GUIDES_BLOCK.test(html)) return html.replace(GUIDES_BLOCK, () => block);
+  if (!html.includes('  <footer>')) throw new Error('footer not found');
+  return html.replace('  <footer>', () => `${block}  <footer>`);
+}
+
 if (import.meta.main ?? process.argv[1]?.replace(/\\/g, '/').endsWith('tools/dev/kundli-faq.ts')) {
   for (const l of ['en', 'hi', 'gu'] as L[]) {
     const raw = readFileSync(PAGE[l], 'utf8'); const crlf = raw.includes('\r\n'); // the hi and gu pages were saved with CRLF
-    const out = withFaq(raw.replace(/\r\n/g, '\n'), KUNDLI_FAQ[l]);
+    const out = withGuides(withFaq(raw.replace(/\r\n/g, '\n'), KUNDLI_FAQ[l]), l);
     writeFileSync(PAGE[l], crlf ? out.replace(/\n/g, '\r\n') : out);
   }
-  console.log('kundli FAQ written: 3 pages');
+  console.log('kundli FAQ and guides block written: 3 pages');
 }

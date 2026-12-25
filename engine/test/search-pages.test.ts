@@ -2,8 +2,10 @@
 // and the repo's TWA manifest say what is true. Reads the committed files; regenerate pages with the tools/dev scripts.
 import { describe, it, expect } from 'vitest';
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
-import { FREE_FAQ, PLACE } from '../../tools/dev/page-copy.ts';
+import { FREE_FAQ, PLACE, GUIDES, GUIDES_LEAD, STUDIO_URL, GRAHA_URL, guidesBlock, type L } from '../../tools/dev/page-copy.ts';
 import NAMES from '../data/names.json' with { type: 'json' };
+import UI from '../../i18n/ui.json' with { type: 'json' };
+import TERMS from '../../i18n/terms.json' with { type: 'json' };
 
 const root = new URL('../../', import.meta.url);
 const read = (p: string) => readFileSync(new URL(p, root), 'utf8');
@@ -88,6 +90,55 @@ describe('search pages', () => {
   it('R5: a star page with a retroflex syllable says its list includes the dental letters', () => {
     const html = read('public/baby-names/purva-phalguni-nakshatra/index.html');
     expect(html).toContain('Names for ट, ड, ण, ठ, ढ include names starting with त, द, न, थ, ध, as printed lists do.');
+  });
+});
+
+// G1-4: one block near the foot of every search page links to the other guides in the same language, to ShubhDate's page
+// on the studio site and to Sakred Graha. It is written by guidesBlock() in tools/dev/page-copy.ts.
+describe('G1-4: the guides block near the foot of every search page', () => {
+  const langOf = (p: string): L => (/^public\/(hi|gu)\//.exec(p)?.[1] as L | undefined) ?? 'en';
+  const address = (p: string) => p.slice('public'.length, -'index.html'.length); // '/hi/baby-names/ashwini-nakshatra/'
+  const guideOf = (p: string) => GUIDES.find(g => address(p).startsWith(g.path[langOf(p)]));
+  const rootOf = (p: string) => '../'.repeat(address(p).split('/').length - 2);
+
+  it('every page belongs to one guide and carries the block once, word for word, just above the footer', () => {
+    for (const p of ALL) {
+      const html = read(p).replace(/\r\n/g, '\n'); const l = langOf(p); const g = guideOf(p);
+      expect(g, p).toBeTruthy();
+      expect(html, p).toContain(`${guidesBlock(l, g!.id, rootOf(p))}\n\n  <footer>`);
+      expect(html.split('<aside class="guides">').length - 1, p).toBe(1);
+    }
+  });
+
+  it('the block links to every other guide in the page\'s own language, to the studio page and to Sakred Graha', () => {
+    for (const l of ['en', 'hi', 'gu'] as L[]) for (const self of GUIDES) {
+      const block = guidesBlock(l, self.id, '../');
+      for (const g of GUIDES) {
+        if (g === self) expect(block, `${l} ${self.id}`).not.toContain(`href="../${g.path[l].slice(1)}"`);
+        else expect(block, `${l} ${self.id}`).toContain(`<a href="../${g.path[l].slice(1)}">${g.text[l]}</a>`);
+      }
+      expect(block).toContain(`<a href="${STUDIO_URL}">`);
+      expect(block).toContain(`<a href="${GRAHA_URL}">Sakred Graha</a>`);
+      expect(block).toContain((UI as any)[l]['graha.body']); // Graha in the app's own words about it
+      expect(block).toContain(GUIDES_LEAD[l]);
+      expect(block, 'no price').not.toMatch(/[$₹€£]|CAD|INR|\bRs\b/);
+    }
+    expect(STUDIO_URL).toBe('https://www.sakredstudio.ca/apps/shubhdate');
+    expect(GRAHA_URL).toBe('https://graha.sakredstudio.ca');
+  });
+
+  it('every guide address is a page that exists in public/, in all three languages', () => {
+    for (const g of GUIDES) for (const l of ['en', 'hi', 'gu'] as L[]) {
+      expect(g.path[l], g.id).toMatch(l === 'en' ? /^\/[a-z0-9-]+\/$/ : new RegExp(`^/${l}/[a-z0-9-]+/$`));
+      expect(existsSync(new URL(`public${g.path[l]}index.html`, root)), `${g.id} ${l}`).toBe(true);
+    }
+  });
+
+  it('Hindi and Gujarati link texts use only words the app already has in its i18n files', () => {
+    for (const l of ['hi', 'gu'] as const) {
+      const have = JSON.stringify((UI as any)[l]) + JSON.stringify(TERMS);
+      for (const g of GUIDES) for (const w of g.text[l].split(/\s+/).filter(x => !/^\d+$/.test(x))) expect(have.includes(w), `${l} ${g.id}: ${w}`).toBe(true);
+    }
   });
 });
 

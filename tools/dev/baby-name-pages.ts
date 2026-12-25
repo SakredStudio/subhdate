@@ -7,7 +7,7 @@ import { PADA_SYLLABLES, NAK_LORD, GAND_MOOL, namesFor, type Syllable, type Name
 import { NAKSHATRA_NAMES, RASHI_NAMES } from '../../engine/names.ts';
 import { term } from '../../engine/explain.ts';
 import READ from '../../i18n/nakshatra-readings.json' with { type: 'json' };
-import { FREE_FAQ } from './page-copy.ts';
+import { FREE_FAQ, guidesBlock } from './page-copy.ts';
 
 type L = 'en' | 'hi' | 'gu';
 const LANGS: L[] = ['en', 'hi', 'gu'];
@@ -98,7 +98,6 @@ const C: Record<L, any> = {
     footer: 'ShubhDate by Sakred Studio (17899181 CANADA INC.), Toronto. The names are an editorial list, not scripture: each was matched by hand to its syllable; families finalise the name with their pandit.',
     open: 'Open ShubhDate', crumbs: 'Baby names',
     appName: 'ShubhDate baby names by nakshatra',
-    more: `Also free in ShubhDate: <a href="{r}vivah-muhurat-2027/">vivah muhurat 2027</a> · <a href="{r}griha-pravesh-muhurat-2027/">griha pravesh muhurat 2027</a> · <a href="{r}kundli-matching/">kundli matching</a>`,
   },
   hi: {
     starTitle: (s: Star) => `${nak('hi', s.n)} नक्षत्र के नाम: ${list('hi', s.syls.map(x => sylShort('hi', x)))} से शुरू होने वाले नाम | ShubhDate`,
@@ -148,7 +147,6 @@ const C: Record<L, any> = {
     footer: 'ShubhDate, Sakred Studio (17899181 CANADA INC.), टोरंटो। ये नाम संपादित सूची हैं, शास्त्र नहीं: हर नाम हाथ से उसके अक्षर से मिलाया गया है; नाम परिवार अपने पंडित जी के साथ तय करते हैं।',
     open: 'ShubhDate खोलें', crumbs: 'शिशु के नाम',
     appName: 'ShubhDate नक्षत्र से शिशु के नाम',
-    more: `ShubhDate में यह भी मुफ़्त: <a href="{r}vivah-muhurat-2027/">विवाह मुहूर्त 2027</a> · <a href="{r}griha-pravesh-muhurat-2027/">गृह प्रवेश मुहूर्त 2027</a> · <a href="{r}kundli-milan/">कुंडली मिलान</a>`,
   },
   gu: {
     starTitle: (s: Star) => `${nak('gu', s.n)} નક્ષત્રનાં નામ: ${list('gu', s.syls.map(x => sylShort('gu', x)))} પરથી નામ | ShubhDate`,
@@ -198,7 +196,6 @@ const C: Record<L, any> = {
     footer: 'ShubhDate, Sakred Studio (17899181 CANADA INC.), ટોરોન્ટો. આ નામ સંપાદિત યાદી છે, શાસ્ત્ર નહીં: દરેક નામ હાથથી તેના અક્ષર સાથે મેળવ્યું છે; નામ પરિવાર પોતાના ગોરમહારાજ સાથે નક્કી કરે છે.',
     open: 'ShubhDate ખોલો', crumbs: 'બાળકનાં નામ',
     appName: 'ShubhDate નક્ષત્ર પ્રમાણે બાળકનાં નામ',
-    more: `ShubhDateમાં આ પણ મફત: <a href="{r}lagna-muhurat-2027/">લગ્ન મુહૂર્ત 2027</a> · <a href="{r}griha-pravesh-muhurat-2027/">ગૃહ પ્રવેશ મુહૂર્ત 2027</a> · <a href="{r}guna-melap/">ગુણ મેળાપ</a>`,
   },
 };
 
@@ -362,9 +359,10 @@ ${faq.map(([q, a]) => `  <details><summary>${q}</summary><p>${a}</p></details>`)
 
   <p class="nav"><a href="../${slug(prev)}/">‹ ${c.prev}: ${nak(l, prev)}</a><a href="../">${c.all}</a><a href="../${slug(next)}/">${c.next}: ${nak(l, next)} ›</a></p>
 
+${guidesBlock(l, 'names', root)}
+
   <footer>
     ${c.footer}<br>
-    ${c.more.replace(/\{r\}/g, l === 'en' ? '../../' : '../../')}<br>
     <a href="${root}${l === 'en' ? '' : `?lang=${l}`}">${c.open}</a> · <a href="${root}privacy.html">Privacy</a> · <a href="${root}refunds.html">Refunds</a>
   </footer>`;
   return shell(l, { path: starPath(l, s.n), alt: x => starPath(x, s.n), title: c.starTitle(s), desc: c.starDesc(s), root, ld, body });
@@ -407,9 +405,10 @@ ${c.hubHow.map((x: string) => `    <li>${x}</li>`).join('\n')}
   <p>${c.report}</p>
   <div class="ctas"><a class="btn btn-gold" href="${app(root, l)}">${c.reportCta}</a></div>
 
+${guidesBlock(l, 'names', root)}
+
   <footer>
     ${c.footer}<br>
-    ${c.more.replace(/\{r\}/g, '../')}<br>
     <a href="${root}${l === 'en' ? '' : `?lang=${l}`}">${c.open}</a> · <a href="${root}privacy.html">Privacy</a> · <a href="${root}refunds.html">Refunds</a>
   </footer>`;
   return shell(l, { path: hubPath(l), alt: hubPath, title: c.hubTitle, desc: c.hubDesc, root, ld, body });
