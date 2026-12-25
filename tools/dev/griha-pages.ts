@@ -6,7 +6,7 @@
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { scoreDay, loadPack } from '../../engine/muhurta.ts';
 import { term } from '../../engine/explain.ts';
-import { FREE_FAQ, PLACE, PLACE_LINE } from './page-copy.ts';
+import { FREE_FAQ, PLACE, PLACE_LINE, guidesBlock } from './page-copy.ts';
 
 const YEAR = 2027;
 const DELHI = { lat: 28.6139, lon: 77.209, tz: 'Asia/Kolkata', name: 'New Delhi' };
@@ -353,6 +353,8 @@ ${c.how.map((x: string) => `    <li>${x}</li>`).join('\n')}
 
   <h2>${c.faqH}</h2>
 ${c.faq.map(([q, a]: string[]) => `  <details><summary>${q}</summary><p>${a}</p></details>`).join('\n')}
+
+${guidesBlock(l, 'griha', ROOT[l])}
 
   <footer>
     ${c.footer}<br>
