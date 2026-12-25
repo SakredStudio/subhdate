@@ -36,7 +36,7 @@ describe('every year and city', () => {
   const ONCE = ['makar_sankranti', 'vasant_panchami', 'maha_shivaratri', 'holika_dahan', 'holi', 'karwa_chauth', 'dhanteras', 'diwali', 'govardhan', 'bhai_dooj', 'devutthani_ekadashi'];
   for (const place of [DELHI, TORONTO, LONDON, SYDNEY]) for (const y of [2025, 2027, 2029, 2031, 2033]) it(`${place.name} ${y}: each festival once, Holi after Holika Dahan, a sound Ekadashi list`, () => {
     const list = run(`${y}-01-01`, `${y}-12-31`, place);
-    expect(list.filter(f => f.id !== 'ekadashi').map(f => f.id).sort()).toEqual([...ONCE].sort());
+    expect(list.filter(f => f.id !== 'ekadashi' && f.id !== 'purnima').map(f => f.id).sort()).toEqual([...ONCE].sort());
     const on = (id: string) => list.find(f => f.id === id)!.date;
     expect(on('holi')).toBe(add(on('holika_dahan'), 1));
     const ek = list.filter(f => f.id === 'ekadashi');

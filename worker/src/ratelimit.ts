@@ -34,3 +34,6 @@ export class WindowLimiter {
 /** Per address, per isolate: 60 calls in 10 minutes on each route. */
 export const ACK_LIMIT = new WindowLimiter(60, 600);
 export const CLAIM_LIMIT = new WindowLimiter(60, 600);
+/** Test notifications: 5 in 10 minutes for each subscription, 20 for each address. */
+export const TEST_LIMIT = new WindowLimiter(5, 600);
+export const TEST_IP_LIMIT = new WindowLimiter(20, 600);

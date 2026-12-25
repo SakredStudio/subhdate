@@ -1,7 +1,7 @@
 // Builds the three "Hindu festivals 2027" search pages (English, Hindi, Gujarati) from the engine: festivals() in
 // engine/festivals.ts, for New Delhi (IST). A festival is listed only when the engine AND Drik Panchang's 2027 calendar
 // for New Delhi (read 2026-12-25) give the same date. Festival names come from engine/data/festivals.json, tithi and
-// month names from i18n/terms.json. The Ekadashi fasts have their own page (ekadashi-pages.ts).
+// month names from i18n/terms.json. The Ekadashi fasts and the Purnimas have their own pages (ekadashi-pages.ts, purnima-pages.ts).
 // Run: node tools/dev/festival-pages.ts   (writes public/hindu-festivals-2027, public/hi/tyohar-2027, public/gu/tahevar-2027)
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
@@ -17,7 +17,7 @@ export const DRIK: Record<string, string> = {
 };
 
 /** Every festival the engine finds in the year, the Ekadashi fasts aside. */
-export const ENGINE: FestivalResult[] = festivals(`${YEAR}-01-01`, `${YEAR}-12-31`, DELHI, { region: 'north' }).filter(f => f.id !== 'ekadashi');
+export const ENGINE: FestivalResult[] = festivals(`${YEAR}-01-01`, `${YEAR}-12-31`, DELHI, { region: 'north' }).filter(f => f.id !== 'ekadashi' && f.id !== 'purnima');
 /** The ones on the page: the engine's date is the date Drik Panchang gives. */
 export const ROWS: FestivalResult[] = ENGINE.filter(f => DRIK[f.id] === f.date);
 /** Left off the page: [festival id, the engine's date, Drik Panchang's date (if it lists the festival)]. */
