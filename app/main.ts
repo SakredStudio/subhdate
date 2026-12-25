@@ -18,7 +18,7 @@ import { playAppDetector, chromeTabWithApp, TWA_FLAG, type PlayAppState } from '
 import { searchMatchesSettings, searchedPlace, deepMonthSearch } from './muhurta-search.ts';
 import { loadEntitlement } from './entitlement.ts';
 import { rollToday } from './today-clock.ts';
-import { pushAvailable, enableReminders, disableReminders, remindersOn } from './push.ts';
+import { pushAvailable, enableReminders, disableReminders, remindersOn, syncReminders, sendTestReminder, chosenTopics, TOPICS, type Topic } from './push.ts';
 import { loadNudges, saveNudges, recordOpen, recordSearch, rateNudgeDue } from './nudges.ts';
 import './report.css';
 const ENGINE_VERSION = '0.1.0';
@@ -55,7 +55,9 @@ function defaults(): Settings {
   return { lang: lang as Lang, region: tz === 'Asia/Kolkata' ? 'north' : 'diaspora', monthSystem: tz === 'Asia/Kolkata' ? 'purnimanta' : 'purnimanta', sunrise: 'limb', abhijitWed: false, city: guess, birth: null, sankalpaScript: 'deva', onboarded: false, theme: 'paper' };
 }
 let S = loadSettings();
-function saveSettings() { localStorage.setItem('shubhdate.settings', JSON.stringify(S)); }
+function saveSettings() { localStorage.setItem('shubhdate.settings', JSON.stringify(S)); void keepReminders(); }
+/** The reminder server works from its own copy of the city, language and tradition: keep it the same as the app's. */
+const keepReminders = (topics?: Topic[]) => syncReminders({ lat: S.city.lat, lon: S.city.lon, tz: S.city.tz }, S.lang, S.region, topics).catch(() => false);
 function applyTheme() {
   const night = S.theme === 'night';
   if (night) document.documentElement.dataset.theme = 'dark'; else delete document.documentElement.dataset.theme;
@@ -73,6 +75,7 @@ const esc = (s: any) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;'
 const tz = () => S.city.tz;
 const fmtTime = (iso: string | null | undefined, zone = tz()) => iso ? new Intl.DateTimeFormat(S.lang === 'en' ? 'en-GB' : 'en-GB', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: zone }).format(new Date(iso)) : '—';
 const fmtTimeD = (iso: string | null | undefined, ref: string, zone = tz()) => { if (!iso) return '—'; const d = new Date(iso); const day = new Intl.DateTimeFormat('en-CA', { timeZone: zone }).format(d); const diff = Math.round((Date.parse(day) - Date.parse(ref)) / 86400000); return fmtTime(iso, zone) + (diff > 0 ? ' (+' + diff + ')' : diff < 0 ? ' (' + diff + ')' : ''); };
+const fmtMoment = (iso: string) => `${fmtDate(new Intl.DateTimeFormat('en-CA', { timeZone: tz() }).format(new Date(iso)))}, ${fmtTime(iso)}`;
 const fmtDate = (iso: string) => fmtIsoDate(iso, S.lang); // a calendar day: printed in UTC, never the phone's zone (format.ts)
 const todayIso = () => new Intl.DateTimeFormat('en-CA', { timeZone: tz() }).format(new Date());
 const addIso = (iso: string, days: number) => { const [y, m, d] = iso.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10); };
@@ -227,8 +230,9 @@ function onClockTick() {
 }
 let festCache: { key: string; list: any[] } | null = null;
 // Saved festival lists are keyed on this: raise it whenever engine/festivals.ts or data/festivals.json changes results
-// (f2 = 2026-12-06, a tithi after a same-day new moon belongs to the next month; f3 = 2026-12-24, the festival and Ekadashi day rules).
-const FEST_CACHE_V = 'f3';
+// (f2 = 2026-12-06, a tithi after a same-day new moon belongs to the next month; f3 = 2026-12-24, the festival and Ekadashi day rules;
+// f4 = 2026-12-25, Purnima added).
+const FEST_CACHE_V = 'f4';
 async function festivalsFor(from: string, to: string) {
   const key = `${from}|${to}|${S.city.lat}|${S.city.lon}|${S.region}|${S.lang}`;
   if (festCache?.key === key) return festCache.list;
@@ -312,7 +316,7 @@ async function renderToday() {
     const slot = view.querySelector('#fest-slot');
     const todayFests = fests.filter((f: any) => f.date === date);
     if (isStale(seq) || !slot || !todayFests.length) return;
-    slot.innerHTML = `<div class="card gold"><div class="label">${t('today.festival')}</div>${todayFests.map((f: any) => `<h2>${esc(f.name)}</h2><p class="small muted">${esc(f.tithiLabel ?? '')}${f.window ? ` · ${t('fest.window')} ${fmtTime(f.window.start)}–${fmtTime(f.window.end)}` : ''}${f.moonrise ? ` · ${t('fest.moonrise')} ${fmtTime(f.moonrise)}` : ''}${f.diaspora?.differs ? `<br>${t('fest.differs', { date: fmtDate(f.diaspora.delhiDate) })}` : ''}${f.noteText ? `<br>${esc(f.noteText)}` : ''}</p>`).join('')}</div>`;
+    slot.innerHTML = `<div class="card gold"><div class="label">${t('today.festival')}</div>${todayFests.map((f: any) => `<h2>${esc(f.name)}</h2><p class="small muted">${esc(f.tithiLabel ?? '')}${f.window ? ` · ${t('fest.window')} ${fmtTime(f.window.start)}–${fmtTime(f.window.end)}` : ''}${f.moonrise ? ` · ${t('fest.moonrise')} ${fmtTime(f.moonrise)}` : ''}${f.span ? `<br>${purnimaTimes(f)}` : ''}${f.diaspora?.differs ? `<br>${t('fest.differs', { date: fmtDate(f.diaspora.delhiDate) })}` : ''}${f.noteText ? `<br>${esc(f.noteText)}` : ''}</p>`).join('')}</div>`;
   });
   view.querySelector('#prev')!.addEventListener('click', () => { todayDate = addIso(todayDate, -1); renderToday(); });
   view.querySelector('#next')!.addEventListener('click', () => { todayDate = addIso(todayDate, 1); renderToday(); });
@@ -415,12 +419,16 @@ function downloadIcs(name: string, w: any, d: any, city: string) {
 }
 
 // ---------- Festivals ----------
+/** The monthly fasts: listed on their own under the festivals. */
+const VRATS = ['ekadashi', 'purnima'];
+/** Purnima's begin and end, and its sunrise day when that is the day after the fast. */
+const purnimaTimes = (f: any) => `${t('fest.span', { start: fmtMoment(f.span.start), end: fmtMoment(f.span.end) })}${f.sunriseDate ? `<br>${t('fest.alsoSunrise', { date: fmtDate(f.sunriseDate) })}` : ''}`;
 async function renderFestivals() {
   const seq = navSeq;
   view.innerHTML = `<h1>${t('fest.title')}</h1><p class="muted small">${t('fest.sub')} · ${esc(S.city.name)}</p><div class="skeleton"></div><div class="skeleton"></div>`;
   const from = addIso(todayIso(), -3); const to = addIso(from, 200);
   let list: any[]; try { list = await festivalsFor(from, to); if (isStale(seq)) return; } catch (e: any) { if (isStale(seq)) return; view.innerHTML += `<div class="card">Error ${esc(e.message)}</div>`; return; }
-  const main = list.filter(f => f.id !== 'ekadashi'); const ek = list.filter(f => f.id === 'ekadashi');
+  const main = list.filter(f => !VRATS.includes(f.id)); const ek = list.filter(f => f.id === 'ekadashi'); const pu = list.filter(f => f.id === 'purnima');
   view.innerHTML = `<h1>${t('fest.title')}</h1><p class="muted small">${t('fest.sub')} · ${esc(S.city.name)}</p>
   ${main.map(f => `<div class="card"><div class="row" style="border:0"><span class="k"><b style="color:var(--gold-light)">${esc(fmtDate(f.date))}</b></span><span class="v small muted">${esc(f.deity ?? '')}</span></div><h2>${esc(f.name)}</h2><p class="small muted">${esc(f.tithiLabel ?? '')}${f.instant ? ' · ' + fmtTimeD(f.instant, f.date) : ''}</p>
     ${f.window ? `<div class="row"><span class="k">${t('fest.window')} (${esc(f.window.label)})</span><span class="v">${fmtTimeD(f.window.start, f.date)}–${fmtTimeD(f.window.end, f.date)}</span></div>` : ''}
@@ -429,7 +437,8 @@ async function renderFestivals() {
     ${f.diaspora ? `<p class="small ${f.diaspora.differs ? '' : 'muted'}">${f.diaspora.differs ? '🌏 ' + t('fest.differs', { date: fmtDate(f.diaspora.delhiDate) }) : t('fest.same')}</p>` : ''}
     ${f.noteText ? `<p class="small muted">${esc(f.noteText)}</p>` : ''}
     <p class="small dim">${esc(humanSource(f.source))}</p></div>`).join('')}
-  <details class="card"><summary class="label">Ekadashi (Smarta) · ${ek.length}</summary>${ek.map(f => `<div class="row"><span class="k">${esc(fmtDate(f.date))}</span><span class="v small">${esc(f.tithiLabel)}</span></div>`).join('')}</details>`;
+  <details class="card"><summary class="label">Ekadashi (Smarta) · ${ek.length}</summary>${ek.map(f => `<div class="row"><span class="k">${esc(fmtDate(f.date))}</span><span class="v small">${esc(f.tithiLabel)}</span></div>`).join('')}</details>
+  <details class="card" id="purnima"><summary class="label">${esc(pu[0]?.name ?? 'Purnima')} · ${pu.length}</summary><p class="small muted">${t('fest.purnimaNote')}</p>${pu.map(f => `<div class="row"><span class="k">${esc(fmtDate(f.date))}</span><span class="v small">${esc(f.tithiLabel)}${f.moonrise ? ` · ${t('fest.moonrise')} ${fmtTime(f.moonrise)}` : ''}</span></div><p class="small muted">${purnimaTimes(f)}</p>`).join('')}</details>`;
 }
 
 // ---------- Saved ----------
@@ -487,7 +496,9 @@ async function renderSettings() {
     <div class="field"><label>${t('settings.month')}</label><select id="month"><option value="purnimanta" ${S.monthSystem === 'purnimanta' ? 'selected' : ''}>${t('today.purnimanta')}</option><option value="amanta" ${S.monthSystem === 'amanta' ? 'selected' : ''}>${t('today.amanta')}</option></select></div>
     <div class="field"><label>${t('settings.sunrise')}</label><select id="sunrise"><option value="limb" ${S.sunrise === 'limb' ? 'selected' : ''}>${t('settings.limb')}</option><option value="center" ${S.sunrise === 'center' ? 'selected' : ''}>${t('settings.center')}</option></select></div>
     <div class="toggle"><span>${t('settings.abhijitWed')}</span><div class="switch ${S.abhijitWed ? 'on' : ''}" id="abhijit"></div></div></div>
-  ${pushAvailable() ? `<div class="card"><div class="toggle"><span>${t('settings.reminders')}</span><div class="switch ${remindersOn() ? 'on' : ''}" id="reminders"></div></div><p class="small muted">${t('settings.remindersNote')}</p></div>` : ''}
+  ${pushAvailable() ? `<div class="card"><div class="toggle"><span>${t('settings.reminders')}</span><div class="switch ${remindersOn() ? 'on' : ''}" id="reminders" role="switch" aria-checked="${remindersOn()}" aria-label="${esc(t('settings.reminders'))}"></div></div>
+    ${remindersOn() ? `${TOPICS.map(x => `<div class="toggle"><span>${t('settings.topic.' + x)}</span><div class="switch ${chosenTopics().includes(x) ? 'on' : ''}" data-topic="${x}" role="switch" aria-checked="${chosenTopics().includes(x)}" aria-label="${esc(t('settings.topic.' + x))}"></div></div>`).join('')}<button class="btn btn-outline btn-small" id="push-test" type="button">🔔 ${t('settings.testReminder')}</button>` : ''}
+    <p class="small muted">${t('settings.remindersNote')}</p></div>` : ''}
   <div class="card"><div class="field"><label>${t('settings.theme')}</label><select id="theme"><option value="paper" ${S.theme !== 'night' ? 'selected' : ''}>${t('theme.paper')}</option><option value="night" ${S.theme === 'night' ? 'selected' : ''}>${t('theme.night')}</option></select></div></div>
   <div class="card"><div class="label">${t('settings.birth')}</div><p class="small muted">🔒 ${t('settings.birthNote')}</p>
     <div class="field"><label>${t('settings.birthDate')}</label><input id="bdate" type="date" min="1900-01-01" max="${todayIso()}" value="${S.birth?.date ?? ''}"></div>
@@ -513,9 +524,21 @@ async function renderSettings() {
   view.querySelector('#abhijit')!.addEventListener('click', e => { S.abhijitWed = !S.abhijitWed; (e.target as HTMLElement).classList.toggle('on', S.abhijitWed); saveSettings(); });
   view.querySelector('#reminders')?.addEventListener('click', async e => {
     const el = e.target as HTMLElement;
-    if (el.classList.contains('on')) { await disableReminders(); el.classList.remove('on'); toast(t('settings.remindersOff')); return; }
-    const ok = await enableReminders({ lat: S.city.lat, lon: S.city.lon, tz: S.city.tz }, S.lang, S.region, ['festivals', 'ekadashi', 'saved']).catch(() => false);
-    if (ok) { el.classList.add('on'); toast(t('settings.remindersOn')); } else toast(Notification.permission === 'denied' ? t('settings.remindersDenied') : t('settings.remindersOff'));
+    if (el.classList.contains('on')) { await disableReminders(); toast(t('settings.remindersOff')); if (!isStale(seq)) renderSettings(); return; }
+    const ok = await enableReminders({ lat: S.city.lat, lon: S.city.lon, tz: S.city.tz }, S.lang, S.region, [...TOPICS]).catch(() => false);
+    if (ok) { toast(t('settings.remindersOn')); if (!isStale(seq)) renderSettings(); } else toast(Notification.permission === 'denied' ? t('settings.remindersDenied') : t('settings.remindersOff'));
+  });
+  view.querySelectorAll<HTMLElement>('[data-topic]').forEach(el => el.addEventListener('click', async () => {
+    const x = el.dataset.topic as Topic, had = chosenTopics();
+    const next = TOPICS.filter(y => (y === x ? !had.includes(y) : had.includes(y)));
+    // nothing left to remind of: that is reminders off, and the server forgets this device
+    if (!next.length) { await disableReminders(); toast(t('settings.remindersOff')); }
+    else if (!await keepReminders(next)) toast(t('settings.reminderFailed'));
+    if (!isStale(seq)) renderSettings();
+  }));
+  view.querySelector('#push-test')?.addEventListener('click', async e => {
+    const b = e.currentTarget as HTMLButtonElement; b.disabled = true;
+    toast(t(await sendTestReminder() ? 'settings.testSent' : 'settings.reminderFailed')); b.disabled = false;
   });
   view.querySelector('#theme')!.addEventListener('change', e => { S.theme = (e.target as HTMLSelectElement).value as any; saveSettings(); applyTheme(); });
   let bcity: City = S.birth?.city ?? S.city;
@@ -774,7 +797,7 @@ async function updateDesktopRails(force = false, nowOnly = false) {
       </div>`;
 
     if (nowOnly) return; // the minute tick: the right rail (install, festivals, promo) has nothing that moves
-    const upcoming = (fests || []).filter((f: any) => f.id !== 'ekadashi' && f.date >= date).slice(0, 4);
+    const upcoming = (fests || []).filter((f: any) => !VRATS.includes(f.id) && f.date >= date).slice(0, 4);
     const diffDays = (iso: string) => Math.round((Date.parse(iso) - Date.parse(date)) / 86400000);
     const cntLabel = (iso: string) => { const n = diffDays(iso); return n <= 0 ? t('today.todayBtn') : n === 1 ? '+1d' : `+${n}d`; };
 
@@ -879,6 +902,7 @@ route();
   await refreshIfStale().catch(() => null);
   if ((await mark()) !== before && ['report', 'naam', 'milan', 'shagun', 'saved', 'settings'].includes(location.hash.split('/')[1] ?? '')) route();
 })();
+void keepReminders(); // a change made offline, or a city changed before the app told the server (syncReminders)
 // "Today" follows the calendar: on return to the foreground and each minute while visible (see onClockTick).
 document.addEventListener('visibilitychange', onClockTick);
 setInterval(onClockTick, 60_000);

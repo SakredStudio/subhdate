@@ -34,7 +34,7 @@ CREATE TABLE IF NOT EXISTS push_subscriptions (
   lon REAL NOT NULL,
   lang TEXT NOT NULL DEFAULT 'en',
   region TEXT NOT NULL DEFAULT 'north',
-  topics TEXT NOT NULL DEFAULT 'festivals',-- comma list: festivals,ekadashi,saved
+  topics TEXT NOT NULL DEFAULT 'festivals',-- comma list: festivals,ekadashi,purnima,saved
   created_at INTEGER NOT NULL
 );
 

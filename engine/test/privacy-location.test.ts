@@ -58,7 +58,7 @@ describe('R1: the privacy pages describe the reminders that ship', () => {
     expect(privacy).toMatch(/Reminders are a switch in Settings/);
   });
   it('what is sent and kept is listed, with the same 0.1° the app and the Worker use, and how to turn it off', () => {
-    for (const s of ['Push subscription endpoint and keys', 'rounded to 0.1°', 'time zone', 'Language, region preset and reminder topics', 'already sent', 'Delete my data', 'turn the switch off']) expect(privacy, s).toContain(s);
+    for (const s of ['Push subscription endpoint and keys', 'rounded to 0.1°', 'time zone', 'Language, region preset and the kinds of reminder you chose (festivals, Ekadashi, Purnima)', 'already sent', 'Delete my data', 'turn the switch off']) expect(privacy, s).toContain(s);
     expect(about).toContain('rounded to 0.1°');
     expect(workerSrc).toMatch(/Math\.round\(lat \* 10\) \/ 10, Math\.round\(lon \* 10\) \/ 10/);
     expect(privacy).toMatch(/not your position/);

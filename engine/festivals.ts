@@ -25,6 +25,10 @@ export interface FestivalResult {
   note?: string;
   diaspora?: { delhiDate: string; differs: boolean } | null;
   bhadraNote?: { until: Date } | null;
+  /** Purnima: when the tithi begins and ends */
+  span?: { start: Date; end: Date };
+  /** Purnima: its sunrise day, when that is a later day than `date` (some families fast then) */
+  sunriseDate?: string;
   /** sankranti festivals: the ingress instant */
   instant?: Date;
 }
@@ -79,6 +83,8 @@ function observedDay(days: PanchangDay[], s: Span, rule: string): number {
       return on.find(i => overlap(s, days[i].sunrise.getTime(), frac(days[i], 0.5).getTime()) > 0) ?? last;
     case 'moonrise': // the first day it holds at moonrise; when it misses both moonrises, its sunrise day
       return on.find(i => days[i].moonrise && holds(s, days[i].moonrise!)) ?? last;
+    case 'purnima': // the fast: the day the moon rises in Purnima (the later one if at two moonrises); when it misses both, its sunrise day
+      return [...on].reverse().find(i => days[i].moonrise && holds(s, days[i].moonrise!)) ?? last;
     case 'pradosha': { // the later evening it holds for a ghati or more; when it misses both evenings, its sunrise day
       const evening = (i: number) => { const k = kala(days[i]).pradosha; return overlap(s, k.start.getTime(), k.end.getTime()); };
       return [...on].reverse().find(i => evening(i) >= GHATI) ?? on.find(i => evening(i) > 0) ?? last;
@@ -116,7 +122,7 @@ function windowFor(p: PanchangDay, def: FestivalDef, tithi: number | null): Fest
   }
 }
 
-/** Festivals falling between two civil dates (inclusive) at `place`. Ekadashi recurs; others appear once per lunar year. */
+/** Festivals falling between two civil dates (inclusive) at `place`. Ekadashi and Purnima recur; others appear once per lunar year. */
 export function festivals(from: string, to: string, place: Place, opts: { region?: Region; withDiaspora?: boolean } = {}): FestivalResult[] {
   const out: FestivalResult[] = [];
   const region = opts.region ?? 'north';
@@ -172,10 +178,15 @@ export function festivals(from: string, to: string, place: Place, opts: { region
         const own = def.after ? (def.tithi as number) : tithi;
         const res: FestivalResult = {
           id: def.id, names: def.names, date: p.date, deity: def.deity, rule: def.rule, source: def.source,
-          window: windowFor(p, def, own), moonrise: def.rule === 'moonrise' ? p.moonrise : undefined,
+          window: windowFor(p, def, own), moonrise: def.rule === 'moonrise' || def.rule === 'purnima' ? p.moonrise : undefined,
           tithiLabel: `${MASA_NAMES[(def.masa ?? masa.index) - 1]} ${own > 15 ? 'Krishna' : 'Shukla'} ${tithiName(own)}`,
           note: def.note,
         };
+        if (def.rule === 'purnima') {
+          res.span = { start: s.start, end: s.end };
+          const risen = [...wide].reverse().find(x => holds(s, x.sunrise));
+          if (risen && risen.date > p.date) res.sunriseDate = risen.date;
+        }
         if (def.window === 'pradosha_no_bhadra' && res.window) {
           const b = dayFlags(p).find(f => f.id === 'bhadra' && f.window && f.window.start < res.window!.end && f.window.end > res.window!.start);
           if (b) { res.bhadraNote = { until: b.window!.end }; if (b.window!.end < res.window.end) res.window.start = new Date(Math.max(res.window.start.getTime(), b.window!.end.getTime())); }

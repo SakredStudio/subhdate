@@ -10,7 +10,7 @@ import { sendWebPush } from './webpush.ts';
 import { createCheckoutSession, getCheckoutSession, verifyWebhook } from './stripe.ts';
 import { handleAck, ackCors } from './ack.ts';
 import { webOffer, priceIdFor, newPurchaseCode, normaliseCode, isSessionId, judgeSession, webhookAction, PRODUCT_LABEL, CHECKOUT_TERMS, type SessionVerdict } from './web.ts';
-import { ACK_LIMIT, CLAIM_LIMIT } from './ratelimit.ts';
+import { ACK_LIMIT, CLAIM_LIMIT, TEST_LIMIT, TEST_IP_LIMIT } from './ratelimit.ts';
 
 export interface Env {
   DB: D1Database;
@@ -353,7 +353,7 @@ async function subscribe(req: Request, env: Env, origin: string): Promise<Respon
   if (!validTz(b.tz) || !Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return json({ error: 'bad_place' }, 400, cors(env, origin));
   const lang = /^[a-z]{2,8}$/.test(String(b.lang)) ? String(b.lang) : 'en';
   const region = ['north', 'west', 'south', 'east', 'diaspora'].includes(b.region) ? b.region : 'north';
-  const topics = (Array.isArray(b.topics) ? b.topics : ['festivals']).filter((t: unknown) => ['festivals', 'ekadashi', 'saved'].includes(String(t))).join(',') || 'festivals';
+  const topics = (Array.isArray(b.topics) ? b.topics : ['festivals']).filter((t: unknown) => ['festivals', 'ekadashi', 'purnima', 'saved'].includes(String(t))).join(',') || 'festivals';
   const existing = await env.DB.prepare('SELECT id FROM push_subscriptions WHERE endpoint = ?').bind(s.endpoint).first<{ id: string }>();
   const id = existing?.id ?? crypto.randomUUID();
   await env.DB.prepare(`INSERT INTO push_subscriptions (id, endpoint, p256dh, auth, tz, lat, lon, lang, region, topics, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -367,11 +367,38 @@ async function unsubscribe(req: Request, env: Env, origin: string): Promise<Resp
   const b: any = await req.json().catch(() => null);
   if (typeof b?.endpoint !== 'string') return json({ error: 'bad_request' }, 400, cors(env, origin));
   const sub = await env.DB.prepare('SELECT id FROM push_subscriptions WHERE endpoint = ?').bind(b.endpoint).first<{ id: string }>();
-  if (sub) await env.DB.batch([env.DB.prepare('DELETE FROM reminders_sent WHERE sub_id = ?').bind(sub.id), env.DB.prepare('DELETE FROM push_subscriptions WHERE id = ?').bind(sub.id)]);
+  if (sub) await dropSubscription(env, sub.id);
   return json({ ok: true }, 200, cors(env, origin));
 }
 
+// ---------- POST /v1/push/test { endpoint } : one notification now, to the subscription that asks ----------
+// Same sender and same road as a real reminder, so it proves the whole chain. The endpoint is a secret address only that
+// device (and this server) knows, so nobody can send to someone else's phone. Only the browsers' own push services are
+// called, and only a few times: a made-up subscription cannot turn this route into a way to call other sites.
+const PUSH_HOST = /^https:\/\/(fcm\.googleapis\.com|[\w.-]+\.push\.services\.mozilla\.com|[\w.-]+\.push\.apple\.com|[\w.-]+\.notify\.windows\.com)\//;
+const TEST_BODY: Record<string, string> = { en: 'Reminders work on this device.', hi: 'इस डिवाइस पर याद दिलाना काम कर रहा है।', gu: 'આ ડિવાઇસ પર યાદ અપાવવું કામ કરે છે.', hinglish: 'Is device par reminders kaam kar rahe hain.' };
+async function testPush(req: Request, env: Env, origin: string): Promise<Response> {
+  const c = cors(env, origin), b: any = await req.json().catch(() => null);
+  if (typeof b?.endpoint !== 'string' || !PUSH_HOST.test(b.endpoint)) return json({ error: 'bad_request' }, 400, c);
+  if (ipLimited(TEST_IP_LIMIT, req, nowS())) return json({ error: 'too_many_requests' }, 429, { ...c, 'retry-after': retryAfter(TEST_IP_LIMIT, req, nowS()) });
+  const sub = await env.DB.prepare('SELECT * FROM push_subscriptions WHERE endpoint = ?').bind(b.endpoint).first<SubRow>();
+  if (!sub) return json({ error: 'not_subscribed' }, 404, c);
+  if (TEST_LIMIT.hit(sub.id, nowS())) return json({ error: 'too_many_requests' }, 429, { ...c, 'retry-after': String(TEST_LIMIT.retryAfter(sub.id, nowS())) });
+  const r = await sendPush(env, sub, { title: 'ShubhDate', body: TEST_BODY[sub.lang] ?? TEST_BODY.en, url: '#/festivals', tag: 'test' });
+  if (r === 'gone') await dropSubscription(env, sub.id);
+  return r === 'sent' ? json({ ok: true }, 200, c) : json({ error: r === 'gone' ? 'not_subscribed' : 'push_failed' }, r === 'gone' ? 404 : 502, c);
+}
+
 // ---------- reminders cron ----------
+const dropSubscription = (env: Env, id: string) => env.DB.batch([env.DB.prepare('DELETE FROM reminders_sent WHERE sub_id = ?').bind(id), env.DB.prepare('DELETE FROM push_subscriptions WHERE id = ?').bind(id)]);
+/** Which switch in Settings a festival belongs to. */
+export const topicOf = (id: string) => (id === 'ekadashi' || id === 'purnima' ? id : 'festivals');
+/** The reminder's text. Purnima carries its begin and end, and the later day some families keep, so the fast can be planned. */
+export function reminderBody(f: ReturnType<typeof festivals>[number], tz: string): string {
+  if (!f.span) return `Tomorrow (${f.date}) at your city.`;
+  const at = (d: Date) => new Intl.DateTimeFormat('en-GB', { timeZone: tz, weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(d);
+  return `Fast day tomorrow (${f.date}). Purnima: ${at(f.span.start)} to ${at(f.span.end)}.${f.sunriseDate ? ` Some families fast on ${f.sunriseDate}.` : ''}`;
+}
 interface SubRow { id: string; endpoint: string; p256dh: string; auth: string; tz: string; lat: number; lon: number; lang: string; region: string; topics: string; }
 interface PushPayload { title: string; body: string; url: string; tag: string; }
 async function sendPush(env: Env, sub: SubRow, payload: PushPayload): Promise<'sent' | 'gone' | 'skipped'> {
@@ -401,16 +428,16 @@ export async function runReminders(env: Env, now: Date = new Date()): Promise<{ 
     try { list = festivals(today, tomorrow, { lat: s.lat, lon: s.lon, tz: s.tz }, { region: s.region as any }); } catch { continue; }
     for (const f of list) {
       if (f.date !== tomorrow) continue;
-      if (f.id === 'ekadashi' ? !topics.has('ekadashi') : !topics.has('festivals')) continue;
+      if (!topics.has(topicOf(f.id))) continue;
       const key = `${f.id}|${f.date}`;
       const already = await env.DB.prepare('SELECT 1 FROM reminders_sent WHERE sub_id = ? AND key = ?').bind(s.id, key).first();
       if (already) continue;
       due++;
       const name = f.names[s.lang] ?? f.names.en;
-      const r = await sendPush(env, s, { title: name, body: `Tomorrow (${f.date}) at your city.`, url: `#/festivals`, tag: key });
+      const r = await sendPush(env, s, { title: name, body: reminderBody(f, s.tz), url: `#/festivals`, tag: key });
       if (r === 'sent') { sent++; await env.DB.prepare('INSERT OR IGNORE INTO reminders_sent (sub_id, key, sent_at) VALUES (?, ?, ?)').bind(s.id, key, nowS()).run(); }
       // the browser dropped the subscription: delete it and its sent list, as turning reminders off does (privacy.html)
-      if (r === 'gone') { await env.DB.batch([env.DB.prepare('DELETE FROM reminders_sent WHERE sub_id = ?').bind(s.id), env.DB.prepare('DELETE FROM push_subscriptions WHERE id = ?').bind(s.id)]); break; }
+      if (r === 'gone') { await dropSubscription(env, s.id); break; }
     }
   }
   return { checked: subs.length, due, sent };
@@ -452,6 +479,7 @@ export default {
     if (p === '/v1/device/forget' && req.method === 'POST') return forget(req, env, origin);
     if (p === '/v1/push/subscribe' && req.method === 'POST') return subscribe(req, env, origin);
     if (p === '/v1/push/subscribe' && req.method === 'DELETE') return unsubscribe(req, env, origin);
+    if (p === '/v1/push/test' && req.method === 'POST') return testPush(req, env, origin);
     return json({ error: 'not_found' }, 404);
   },
   async scheduled(event: ScheduledEvent, env: Env, ctx: ExecutionContext): Promise<void> {
