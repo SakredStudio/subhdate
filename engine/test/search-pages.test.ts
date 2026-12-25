@@ -177,19 +177,19 @@ describe('G1-5: the four 2027 lists in three languages', () => {
   });
 
   it('a date is on a page only when Drik Panchang\'s New Delhi list has it too; the dates that differ are left out', () => {
-    // festivals: Holi (the engine says 23 March, Drik Panchang 22 March) is not on the page
-    expect(FEST.LEFT_OUT).toEqual([['holi', '2027-03-23', '2027-03-22']]);
-    expect(FEST.ROWS.length).toBe(10);
+    // festivals: all eleven agree (Holi was left out until its rule was fixed on 24 Dec 2026)
+    expect(FEST.LEFT_OUT).toEqual([]);
+    expect(FEST.ROWS.length).toBe(11);
     for (const f of FEST.ROWS) expect(FEST.DRIK[f.id], f.id).toBe(f.date);
     const holi = festivalDefs().find(d => d.id === 'holi')!;
-    for (const l of LANGS3) expect(read(file('festivals', l)), l).not.toContain(`>${holi.names[l]}<`);
-    // Ekadashi: 25 tithis; four fast dates differ by a day and are left out, their tithi times stay
-    expect(EKA.LEFT_OUT).toEqual([['2027-01-19', '2027-01-18'], ['2027-03-03', '2027-03-04'], ['2027-07-30', '2027-07-29'], ['2027-10-26', '2027-10-25']]);
+    for (const l of LANGS3) expect(read(file('festivals', l)), l).toContain(`>${holi.names[l]}<`);
+    // Ekadashi: 25 tithis, every fast date agrees
+    expect(EKA.LEFT_OUT).toEqual([]);
     expect(EKA.ROWS.length).toBe(25);
     for (const r of EKA.ROWS) expect(r.listed, r.fast).toBe(EKA.DRIK.includes(r.fast));
     for (const l of LANGS3) {
       const html = read(file('ekadashi', l));
-      expect(html.match(/<td class="d">–<\/td>/g)?.length, l).toBe(4);
+      expect(html, l).not.toContain('<td class="d">–</td>');
       expect(html.match(/<td class="d">/g)?.length, l).toBe(25);
     }
     // Purnima and Amavasya: every date agrees
