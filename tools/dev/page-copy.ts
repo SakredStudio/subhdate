@@ -1,6 +1,7 @@
-// Copy shared by every search-page generator (vivah, griha, baby names, kundli FAQ), so a page can never say something
-// about what is paid that another page contradicts. Change it here, then run every generator:
+// Copy shared by every search-page generator (vivah, griha, baby names, kundli FAQ, and the four 2027 lists), so a page
+// can never say something about what is paid that another page contradicts. Change it here, then run every generator:
 //   node tools/dev/vivah-pages.ts; node tools/dev/griha-pages.ts; node tools/dev/baby-name-pages.ts; node tools/dev/kundli-faq.ts
+//   node tools/dev/festival-pages.ts; node tools/dev/ekadashi-pages.ts; node tools/dev/purnima-pages.ts; node tools/dev/amavasya-pages.ts
 import UI from '../../i18n/ui.json' with { type: 'json' };
 
 export type L = 'en' | 'hi' | 'gu';
@@ -38,6 +39,12 @@ export const GUIDES: { id: string; path: Record<L, string>; text: Record<L, stri
   { id: 'griha', path: { en: '/griha-pravesh-muhurat-2027/', hi: '/hi/griha-pravesh-muhurat-2027/', gu: '/gu/griha-pravesh-muhurat-2027/' }, text: { en: 'Griha pravesh muhurat 2027', hi: 'गृह प्रवेश मुहूर्त 2027', gu: 'ગૃહ પ્રવેશ મુહૂર્ત 2027' } },
   { id: 'kundli', path: { en: '/kundli-matching/', hi: '/hi/kundli-milan/', gu: '/gu/guna-melap/' }, text: { en: 'Kundli matching', hi: 'कुंडली मिलान', gu: 'ગુણ મેળાપ' } },
   { id: 'names', path: { en: '/baby-names/', hi: '/hi/baby-names/', gu: '/gu/baby-names/' }, text: { en: ui('en', 'naam.title'), hi: ui('hi', 'naam.title'), gu: ui('gu', 'naam.title') } },
+  // The four 2027 lists (festival-pages.ts, ekadashi-pages.ts, purnima-pages.ts, amavasya-pages.ts). The Hindi and
+  // Gujarati words are the app's own: fest.title in i18n/ui.json and the tithi names in i18n/terms.json.
+  { id: 'festivals', path: { en: '/hindu-festivals-2027/', hi: '/hi/tyohar-2027/', gu: '/gu/tahevar-2027/' }, text: { en: 'Hindu festivals 2027', hi: `${ui('hi', 'fest.title')} 2027`, gu: `${ui('gu', 'fest.title')} 2027` } },
+  { id: 'ekadashi', path: { en: '/ekadashi-2027/', hi: '/hi/ekadashi-2027/', gu: '/gu/agiyaras-2027/' }, text: { en: 'Ekadashi 2027', hi: 'एकादशी 2027', gu: 'અગિયારસ 2027' } },
+  { id: 'purnima', path: { en: '/purnima-2027/', hi: '/hi/purnima-2027/', gu: '/gu/punam-2027/' }, text: { en: 'Purnima 2027', hi: 'पूर्णिमा 2027', gu: 'પૂનમ 2027' } },
+  { id: 'amavasya', path: { en: '/amavasya-2027/', hi: '/hi/amavasya-2027/', gu: '/gu/amas-2027/' }, text: { en: 'Amavasya 2027', hi: 'अमावस्या 2027', gu: 'અમાસ 2027' } },
 ];
 /** The words before the guide links (they were the baby-name pages' "more" line). */
 export const GUIDES_LEAD: Record<L, string> = { en: 'Also free in ShubhDate:', hi: 'ShubhDate में यह भी मुफ़्त:', gu: 'ShubhDateમાં આ પણ મફત:' };

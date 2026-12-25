@@ -6,6 +6,14 @@ import { FREE_FAQ, PLACE, GUIDES, GUIDES_LEAD, STUDIO_URL, GRAHA_URL, guidesBloc
 import NAMES from '../data/names.json' with { type: 'json' };
 import UI from '../../i18n/ui.json' with { type: 'json' };
 import TERMS from '../../i18n/terms.json' with { type: 'json' };
+import { SITE, PLACE_LINE } from '../../tools/dev/page-copy.ts';
+import { day, masaName, tithiText, guidePath } from '../../tools/dev/year-pages.ts';
+import * as FEST from '../../tools/dev/festival-pages.ts';
+import * as EKA from '../../tools/dev/ekadashi-pages.ts';
+import * as PUR from '../../tools/dev/purnima-pages.ts';
+import * as AMA from '../../tools/dev/amavasya-pages.ts';
+import { festivalDefs } from '../festivals.ts';
+import { renderCaveat } from '../explain.ts';
 
 const root = new URL('../../', import.meta.url);
 const read = (p: string) => readFileSync(new URL(p, root), 'utf8');
@@ -46,7 +54,7 @@ describe('search pages', () => {
       const free = faqLd(html.replace(/\r\n/g, '\n')).find(([q]: string[]) => q === FREE_FAQ[l ?? 'en'][0]);
       if (free) { expect(free[1], p).toBe(FREE_FAQ[l ?? 'en'][1]); n++; }
     }
-    expect(n).toBe(81 + 3 + 3 + 3); // 81 star pages (the 3 hubs have no FAQ), kundli, vivah, griha
+    expect(n).toBe(81 + 3 + 3 + 3 + 12); // 81 star pages (the 3 hubs have no FAQ), kundli, vivah, griha, and the twelve 2027 list pages (G1-5)
   });
 
   it('C2: no bare "Matches Drik Panchang"; 245 is always "test pairs"', () => {
@@ -59,7 +67,8 @@ describe('search pages', () => {
 
   it('C3: the 2027 date lists say New Delhi (IST) in the title, description and above every table', () => {
     for (const [p, l] of [['public/vivah-muhurat-2027/index.html', 'en'], ['public/hi/vivah-muhurat-2027/index.html', 'hi'], ['public/gu/lagna-muhurat-2027/index.html', 'gu'],
-      ['public/griha-pravesh-muhurat-2027/index.html', 'en'], ['public/hi/griha-pravesh-muhurat-2027/index.html', 'hi'], ['public/gu/griha-pravesh-muhurat-2027/index.html', 'gu']] as const) {
+      ['public/griha-pravesh-muhurat-2027/index.html', 'en'], ['public/hi/griha-pravesh-muhurat-2027/index.html', 'hi'], ['public/gu/griha-pravesh-muhurat-2027/index.html', 'gu'],
+      ...['festivals', 'ekadashi', 'purnima', 'amavasya'].flatMap(id => (['en', 'hi', 'gu'] as const).map(l => [`public${guidePath(id, l)}index.html`, l] as const))] as const) {
       const html = read(p);
       expect(html.match(/<title>(.*?)<\/title>/)![1], p).toContain(PLACE[l]);
       const desc = html.match(/<meta name="description" content="(.*?)">/)![1];
@@ -139,6 +148,134 @@ describe('G1-4: the guides block near the foot of every search page', () => {
       const have = JSON.stringify((UI as any)[l]) + JSON.stringify(TERMS);
       for (const g of GUIDES) for (const w of g.text[l].split(/\s+/).filter(x => !/^\d+$/.test(x))) expect(have.includes(w), `${l} ${g.id}: ${w}`).toBe(true);
     }
+  });
+});
+
+// G1-5: "Hindu festivals 2027", "Ekadashi 2027", "Purnima 2027" and "Amavasya 2027" in English, Hindi and Gujarati, written by
+// tools/dev/festival-pages.ts, ekadashi-pages.ts, purnima-pages.ts and amavasya-pages.ts (shared shell: year-pages.ts).
+describe('G1-5: the four 2027 lists in three languages', () => {
+  const LISTS = [['festivals', FEST], ['ekadashi', EKA], ['purnima', PUR], ['amavasya', AMA]] as const;
+  const LANGS3 = ['en', 'hi', 'gu'] as const;
+  const built = LISTS.flatMap(([, g]) => g.build());
+  const file = (id: string, l: L) => `public${guidePath(id, l)}index.html`;
+
+  it('twelve new pages (105 in all); each committed page is exactly what its generator writes from the engine', () => {
+    expect(built.map(p => p.path).sort()).toEqual(LISTS.flatMap(([id]) => LANGS3.map(l => file(id, l))).sort());
+    for (const p of built) expect(read(p.path), p.path).toBe(p.html);
+    expect(ALL.length).toBe(105);
+  });
+
+  it('the head: canonical is the page\'s own address as GitHub Pages serves it, hreflang en, hi, gu and x-default', () => {
+    for (const [id] of LISTS) for (const l of LANGS3) {
+      const html = read(file(id, l));
+      expect(html, `${id} ${l}`).toContain(`<html lang="${l}">`);
+      expect(html.match(/<link rel="canonical" href="(.*?)">/g), `${id} ${l}`).toEqual([`<link rel="canonical" href="${SITE}${guidePath(id, l)}">`]);
+      for (const x of LANGS3) expect(html, `${id} ${l}`).toContain(`<link rel="alternate" hreflang="${x}" href="${SITE}${guidePath(id, x)}">`);
+      expect(html, `${id} ${l}`).toContain(`<link rel="alternate" hreflang="x-default" href="${SITE}${guidePath(id, 'en')}">`);
+      for (const x of LANGS3.filter(y => y !== l)) expect(html, `${id} ${l}`).toContain(`href="${'../'.repeat(l === 'en' ? 1 : 2)}${guidePath(id, x).slice(1)}" hreflang="${x}"`);
+    }
+  });
+
+  it('a date is on a page only when Drik Panchang\'s New Delhi list has it too; the dates that differ are left out', () => {
+    // festivals: Holi (the engine says 23 March, Drik Panchang 22 March) is not on the page
+    expect(FEST.LEFT_OUT).toEqual([['holi', '2027-03-23', '2027-03-22']]);
+    expect(FEST.ROWS.length).toBe(10);
+    for (const f of FEST.ROWS) expect(FEST.DRIK[f.id], f.id).toBe(f.date);
+    const holi = festivalDefs().find(d => d.id === 'holi')!;
+    for (const l of LANGS3) expect(read(file('festivals', l)), l).not.toContain(`>${holi.names[l]}<`);
+    // Ekadashi: 25 tithis; four fast dates differ by a day and are left out, their tithi times stay
+    expect(EKA.LEFT_OUT).toEqual([['2027-01-19', '2027-01-18'], ['2027-03-03', '2027-03-04'], ['2027-07-30', '2027-07-29'], ['2027-10-26', '2027-10-25']]);
+    expect(EKA.ROWS.length).toBe(25);
+    for (const r of EKA.ROWS) expect(r.listed, r.fast).toBe(EKA.DRIK.includes(r.fast));
+    for (const l of LANGS3) {
+      const html = read(file('ekadashi', l));
+      expect(html.match(/<td class="d">–<\/td>/g)?.length, l).toBe(4);
+      expect(html.match(/<td class="d">/g)?.length, l).toBe(25);
+    }
+    // Purnima and Amavasya: every date agrees
+    expect(PUR.DIFFERS).toEqual([[], []]);
+    expect(PUR.ROWS.map(r => r.date)).toEqual(PUR.DRIK);
+    expect(AMA.DIFFERS).toEqual([[], []]);
+    expect(AMA.ROWS.map(r => r.date)).toEqual(AMA.DRIK);
+    for (const l of LANGS3) { expect(read(file('purnima', l)).match(/<td class="d">/g)?.length, l).toBe(12); expect(read(file('amavasya', l)).match(/<td class="d">/g)?.length, l).toBe(13); }
+  });
+
+  it('a tithi row is the tithi panchang() gives: it stands at sunrise on its date, or begins within that day', () => {
+    for (const [rows, num] of [[PUR.ROWS, [15]], [AMA.ROWS, [30]], [EKA.ROWS, [11, 26]]] as const) for (const r of rows) {
+      const p = day(r.date);
+      expect((num as readonly number[]).includes(r.num), r.date).toBe(true);
+      expect(p.tithi.some(s => s.num === r.num), r.date).toBe(true);
+      if (r.sunriseDays.length) { expect(r.sunriseDays[0], r.date).toBe(r.date); expect(p.tithi[0].num, r.date).toBe(r.num); }
+      else { expect(r.start.getTime(), r.date).toBeGreaterThanOrEqual(p.sunrise.getTime()); expect(r.end.getTime(), r.date).toBeLessThanOrEqual(p.nextSunrise.getTime()); }
+      expect(r.end.getTime()).toBeGreaterThan(r.start.getTime());
+    }
+  });
+
+  it('month naming: English and Hindi use the engine\'s purnimanta name and say so in the app\'s words; Gujarati uses amanta', () => {
+    for (const r of [...PUR.ROWS, ...AMA.ROWS, ...EKA.ROWS]) {
+      expect(masaName('en', r.amanta, r.paksha), r.date).toBe(day(r.date).masa.purnimanta.name);
+      expect(r.amanta, r.date).toBe(day(r.date).masa.amanta.name);
+    }
+    for (const d of festivalDefs().filter(x => x.purnimantaName)) { // the North Indian names the engine's own data gives
+      const f = FEST.ENGINE.find(x => x.id === d.id)!; const [masa, paksha, tithi] = f.tithiLabel!.split(' ');
+      expect(tithiText('en', masa, paksha as 'Shukla' | 'Krishna', tithi), d.id).toBe(d.purnimantaName);
+    }
+    expect(masaName('gu', 'Ashwina', 'Krishna')).toBe((TERMS as any).masa.gu[6]); // આસો: Gujarat keeps the amanta name
+    expect(masaName('hi', 'Ashwina', 'Krishna')).toBe((TERMS as any).masa.hi[7]); // कार्तिक
+    for (const [id] of LISTS) {
+      for (const l of ['en', 'hi'] as const) { const html = read(file(id, l)); expect(html, `${id} ${l}`).toContain(renderCaveat('purnimanta_month_name', l)); expect(html, `${id} ${l}`).toContain((UI as any)[l]['settings.north']); }
+      const gu = read(file(id, 'gu')); expect(gu, id).toContain((UI as any).gu['settings.west']); expect(gu, id).not.toContain((UI as any).gu['settings.north']);
+      for (const l of LANGS3) expect(read(file(id, l)), `${id} ${l}`).toContain(`<h2>${(UI as any)[l]['report.conventions']}</h2>`);
+    }
+  });
+
+  it('festival, tithi, paksha and month names on the Hindi and Gujarati pages are the app\'s own', () => {
+    for (const l of ['hi', 'gu'] as const) {
+      const fest = read(file('festivals', l));
+      for (const f of FEST.ROWS) expect(fest, `${l} ${f.id}`).toContain(`<td>${festivalDefs().find(d => d.id === f.id)!.names[l]}</td>`);
+      for (const [id, tithi] of [['ekadashi', 'Ekadashi'], ['purnima', 'Purnima'], ['amavasya', 'Amavasya']] as const) {
+        const cells = [...read(file(id, l)).matchAll(/<tr><td class="d">.*?<\/td><td>(.*?)<\/td>/g)].map(m => m[1]);
+        expect(cells.length, `${l} ${id}`).toBeGreaterThan(0);
+        for (const c of cells) {
+          const words = c.split(' ');
+          expect((TERMS as any).masa[l], c).toContain(words[0]);
+          expect(words[words.length - 1], c).toBe((TERMS as any).tithi[l][tithi]);
+          if (words.length === 3) expect(Object.values((TERMS as any).paksha[l]), c).toContain(words[1]);
+        }
+      }
+    }
+  });
+
+  it('what is free and paid is said only in the FREE_FAQ words, and no price is named', () => {
+    for (const [id] of LISTS) for (const l of LANGS3) {
+      const html = read(file(id, l)); const body = html.slice(html.indexOf('<body>'));
+      expect(html, `${id} ${l}`).not.toMatch(/[$₹€£]|\bCAD\b|\bINR\b|\bRs\b|"price"|"offers"/);
+      expect(body.split(FREE_FAQ[l][1]).length - 1, `${id} ${l}`).toBe(1);
+      // outside that answer and the guides block (whose words are checked in G1-4) nothing speaks of free, paid, plans or reports
+      expect(body.replace(FREE_FAQ[l][0], '').replace(FREE_FAQ[l][1], '').replace(/<aside class="guides">[\s\S]*?<\/aside>/, ''), `${id} ${l}`).not.toMatch(/\bpaid\b|\bfree\b|सशुल्क|मुफ़्त|પૈસાથી|મફત|Family plan|report|रिपोर्ट|રિપોર્ટ/i);
+      expect(html, `${id} ${l}`).toContain(PLACE_LINE[l]);
+    }
+  });
+
+  it('sitemap.xml: 108 addresses, each once, the twelve new ones among them, and every address is a file the site serves', () => {
+    const locs = [...read('public/sitemap.xml').matchAll(/<loc>(.*?)<\/loc>/g)].map(m => m[1]);
+    expect(locs.length).toBe(108);
+    expect(new Set(locs).size).toBe(108);
+    for (const [id] of LISTS) for (const l of LANGS3) expect(locs, `${id} ${l}`).toContain(`${SITE}${guidePath(id, l)}`);
+    for (const loc of locs) {
+      expect(loc.startsWith(`${SITE}/`), loc).toBe(true);
+      const path = loc.slice(SITE.length);
+      // GitHub Pages serves a folder's index.html at the folder address; the home page is the built app (app/index.html)
+      const served = path === '/' ? 'app/index.html' : path.endsWith('/') ? `public${path}index.html` : `public${path}`;
+      expect(existsSync(new URL(served, root)), loc).toBe(true);
+    }
+  });
+
+  it('the service worker does not precache a search page (its shell list is unchanged)', () => {
+    const sw = read('public/sw.js');
+    const shell = sw.match(/const SHELL = \[(.*?)\];/)![1];
+    expect(shell).toBe("'./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/mark-84.png', './hero.webp', './report-lotus.webp', './privacy.html', './refunds.html', './pulse.js', './ios-hint.js'");
+    for (const g of GUIDES) for (const l of LANGS3) expect(sw, g.id).not.toContain(g.path[l].slice(1, -1));
   });
 });
 
