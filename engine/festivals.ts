@@ -126,14 +126,15 @@ export function festivals(from: string, to: string, place: Place, opts: { region
   // scan days once
   const days: PanchangDay[] = [];
   for (let c = localMidnightUtc(y, m, d, place.tz), i = 0; c.getTime() <= endUtc.getTime() && i < 400; c = addDays(c, 1), i++) days.push(panchang(isoDate(c, place.tz), place, { region }));
-  // Three more days on each side: a festival's day is chosen from the whole tithi and its neighbours, wherever the window cuts.
+  // Two more days on each side: a festival's day is chosen from the whole tithi and its neighbours, wherever the window cuts.
   const near = (from: string, step: number) => {
     const list: PanchangDay[] = [];
     const { y, m, d } = parseIsoDate(from);
-    for (let n = 1; n <= 3; n++) try { list.push(panchang(isoDate(new Date(Date.UTC(y, m - 1, d + n * step, 12)), 'UTC'), place, { region })); } catch { break; } // no sunrise there: leave the window as it is
+    for (let n = 1; n <= 2; n++) try { list.push(panchang(isoDate(new Date(Date.UTC(y, m - 1, d + n * step, 12)), 'UTC'), place, { region })); } catch { break; } // no sunrise there: leave the window as it is
     return list;
   };
   const wide = [...near(days[0].date, -1).reverse(), ...days, ...near(days[days.length - 1].date, 1)];
+  const months = wide.map(p => p.masa.amanta).filter((m, i, a) => !i || m.start.getTime() !== a[i - 1].start.getTime());
   for (const def of DEFS) {
     if (def.rule === 'sankranti') {
       // Sun's sidereal ingress into def.rashi within the range
@@ -162,7 +163,8 @@ export function festivals(from: string, to: string, place: Place, opts: { region
     for (const tithi of tithis) {
       for (const s of occurrences(wide, tithi)) {
         // the lunar month the tithi itself is in, not the month at some sunrise: Pratipada can begin after a sunrise on Amavasya
-        const masa = amantaMonth(new Date((s.start.getTime() + s.end.getTime()) / 2));
+        const mid = (s.start.getTime() + s.end.getTime()) / 2;
+        const masa = months.find(m => mid >= m.start.getTime() && mid < m.end.getTime()) ?? amantaMonth(new Date(mid));
         if (def.masa != null && (masa.index !== def.masa || masa.adhika)) continue;
         const at = observedDay(wide, s, base.rule);
         const p = at < 0 ? undefined : wide[def.after ? at + 1 : at];
