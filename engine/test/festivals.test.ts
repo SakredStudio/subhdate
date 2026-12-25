@@ -24,7 +24,7 @@ describe('festivals computed by rule (anchors from research/01 §3 and Drik page
   it('Govardhan 2026-11-10 (Kartika Shukla 1 at sunrise), Bhai Dooj 2026-11-11, Devutthani Ekadashi 2026-11-20', () => {
     expect(byId('govardhan').date).toBe('2026-11-10');
     expect(byId('bhai_dooj').date).toBe('2026-11-11');
-    expect(['2026-11-20', '2026-11-21']).toContain(byId('devutthani_ekadashi').date);
+    expect(byId('devutthani_ekadashi').date).toBe('2026-11-20');
   });
   it('Makar Sankranti 2027-01-15 (ingress 21:10 IST on Jan 14 is after sunset)', () => {
     expect(byId('makar_sankranti').date).toBe('2027-01-15');
