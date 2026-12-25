@@ -30,7 +30,7 @@ describe('service worker: what may replace the cached app shell', () => {
     expect(shouldCacheShell('/', '/', null)).toBe(false);
   });
   it('the fetch handler uses the rule, and the cache version and the ?v= stamps match what ships', () => {
-    expect(sw).toContain("const VERSION = 'shubhdate-v36'"); // v36: festival and Ekadashi day rules. v35: company phone on the refunds page. v34: "Open in the app" buy line (v33: review B/C fixes, privacy and refunds pages precached)
+    expect(sw).toContain("const VERSION = 'shubhdate-v37'"); // v37: saved festival lists worked out again. v36: festival and Ekadashi day rules. v35: company phone on the refunds page. v34: "Open in the app" buy line (v33: review B/C fixes, privacy and refunds pages precached)
     expect(sw).toMatch(/if \(shouldCacheShell\(url\.pathname, scopePath, res\)\) \{[^}]*c\.put\('\.\/index\.html'/);
     expect(sw.match(/c\.put\('\.\/index\.html'/g)).toHaveLength(1); // the only place the shell is written
     const html = readFileSync(new URL('../../app/index.html', import.meta.url), 'utf8');
