@@ -6,7 +6,10 @@ import { readFileSync } from 'node:fs';
 import * as W from '../../tools/dev/widget-pages.ts';
 import * as EKA from '../../tools/dev/ekadashi-pages.ts';
 import { PLACE, PLACE_LINE, SITE } from '../../tools/dev/page-copy.ts';
-import { COLS, guidePath } from '../../tools/dev/year-pages.ts';
+import { COLS, DELHI, guidePath } from '../../tools/dev/year-pages.ts';
+import { panchang } from '../panchanga.ts';
+import UI from '../../i18n/ui.json' with { type: 'json' };
+import TERMS from '../../i18n/terms.json' with { type: 'json' };
 
 const root = new URL('../../', import.meta.url);
 const read = (p: string) => readFileSync(new URL(p, root), 'utf8').replace(/\r\n/g, '\n');
@@ -152,6 +155,85 @@ describe('G2-3a: "Next Ekadashi"', () => {
   it('it follows the rules for an embedded page', () => expectEmbeddedPage(dir, W.EKADASHI_PAGE));
 });
 
+describe('G2-3b: "Today\'s panchang"', () => {
+  const dir = W.PANCHANG_DIR;
+  const html = read(`${dir}/index.html`);
+  const data = JSON.parse(read(`${dir}/data.json`)) as { place: string; from: string; to: string; rows: W.PanchangData[] };
+  const istClock = (t: Date) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(t);
+
+  it('one row per New Delhi day from 2026-12-27 to 2027-12-31, in order, none missing', () => {
+    expect([data.from, data.to, data.place]).toEqual(['2026-12-27', '2027-12-31', PLACE.en]);
+    expect(data.rows.length).toBe(370);
+    data.rows.forEach((r, i) => expect(r.d, `row ${i}`).toBe(new Date(Date.parse('2026-12-27T00:00:00Z') + i * 86400000).toISOString().slice(0, 10)));
+    for (const r of data.rows) { expect(r.sunrise, r.d).toMatch(/^0[5-7]:[0-5]\d$/); expect(r.sunset, r.d).toMatch(/^1[7-9]:[0-5]\d$/); }
+  });
+
+  it('for three fixed days the row is what panchang() gives for New Delhi: the tithi and nakshatra at sunrise, sunrise and sunset', () => {
+    for (const date of ['2026-12-27', '2027-06-15', '2027-12-31']) {
+      const p = panchang(date, DELHI, { region: 'north' });
+      const r = data.rows.find(x => x.d === date)!;
+      const t = p.tithi.find(x => x.atSunrise)!, n = p.nakshatra.find(x => x.atSunrise)!;
+      expect(t.start.getTime() <= p.sunrise.getTime() && p.sunrise.getTime() < t.end.getTime(), date).toBe(true);
+      expect(r.tithi, date).toBe(t.name === 'Purnima' || t.name === 'Amavasya' ? t.name : `${t.paksha} ${t.name}`);
+      expect(r.nakshatra, date).toBe(n.name);
+      expect(r.sunrise, date).toBe(istClock(p.sunrise));
+      expect(r.sunset, date).toBe(istClock(p.sunset));
+      expect(r.day, date).toBe(`${Number(date.slice(8))} ${new Intl.DateTimeFormat('en-GB', { month: 'short', timeZone: 'UTC' }).format(new Date(`${date}T00:00:00Z`))} ${date.slice(0, 4)}, ${new Intl.DateTimeFormat('en-GB', { weekday: 'long', timeZone: 'UTC' }).format(new Date(`${date}T00:00:00Z`))}`);
+      expect(W.panchangRow(date), date).toEqual(r);
+    }
+  });
+
+  it('every name is one the app already has: tithi, paksha and weekday from i18n/terms.json, nakshatra from the engine', () => {
+    const T = TERMS as any;
+    const tithis = Object.values(T.tithi.en) as string[], pakshas = Object.values(T.paksha.en) as string[];
+    const stars = new Set(data.rows.map(r => r.nakshatra));
+    expect(stars.size).toBe(27);
+    for (const r of data.rows) {
+      const words = r.tithi.split(' ');
+      expect(tithis, r.d).toContain(words[words.length - 1]);
+      if (words.length === 2) expect(pakshas, r.d).toContain(words[0]); else expect(['Purnima', 'Amavasya'], r.d).toContain(r.tithi);
+      expect(T.vara.en, r.d).toContain(r.day.split(', ')[1]);
+    }
+    expect(data.rows.filter(r => r.tithi === 'Purnima').length).toBeGreaterThanOrEqual(12);
+    expect(data.rows.filter(r => r.tithi === 'Amavasya').length).toBeGreaterThanOrEqual(12);
+  });
+
+  it('it shows today\'s row in New Delhi time and changes at midnight there', async () => {
+    const shown = async (now: string) => { const { els } = await run(dir, now, data); return els.get('card')!.hidden ? null : ['day', 'tithi', 'nakshatra', 'sunrise', 'sunset'].map(id => els.get(id)!.textContent); };
+    const row = (d: string) => { const r = data.rows.find(x => x.d === d)!; return [r.day, r.tithi, r.nakshatra, r.sunrise, r.sunset]; };
+    expect(await shown('2026-12-26T18:30:00Z')).toEqual(row('2026-12-27')); // the first minute of the first day
+    expect(await shown('2027-06-14T18:29:59Z')).toEqual(row('2027-06-14'));
+    expect(await shown('2027-06-14T18:30:00Z')).toEqual(row('2027-06-15'));
+    expect(await shown('2027-06-15T03:00:00-04:00')).toEqual(row('2027-06-15')); // 3 am in Toronto is 12:30 pm in New Delhi
+    expect(await shown('2027-12-31T18:29:00Z')).toEqual(row('2027-12-31')); // the last minute of the last day
+  });
+
+  it('before the first day, after the last day, or when the data cannot be read, only the line with the link shows', async () => {
+    for (const now of ['2026-12-26T18:29:00Z', '2027-12-31T18:30:00Z', '2028-03-01T00:00:00Z']) expect((await run(dir, now, data)).els.get('card')!.hidden, now).toBe(true);
+    const offline = await run(dir, '2027-02-01T00:00:00Z', null);
+    expect(offline.els.get('card')!.hidden).toBe(true);
+    expect(offline.asked).toEqual(['data.json']);
+    expect(html).toContain('<div id="card" hidden>');
+  });
+
+  it('the page: the app\'s own labels, the given line under it with the link to the app\'s home page, New Delhi (IST)', () => {
+    const U = (UI as any).en;
+    for (const [k, id] of [['today.tithi', 'tithi'], ['today.nakshatra', 'nakshatra'], ['today.sunrise', 'sunrise'], ['today.sunset', 'sunset']]) expect(html).toContain(`<dt>${U[k]}</dt><dd id="${id}"></dd>`);
+    expect(html).toContain(`<h1>${W.PANCHANG_NAME}</h1>`);
+    expect(W.PANCHANG_NAME).toBe("Today's panchang");
+    expect(titleOf(html)).toBe(`Today's panchang, ${PLACE.en} | ShubhDate`);
+    const more = html.match(/<p class="more">(.*?)<\/p>/)![1];
+    expect(more.replace(/<[^>]+>/g, '')).toBe('For New Delhi (IST). Open ShubhDate for your own city.');
+    expect(more).toContain(`<a href="${SITE}/" target="_blank" rel="noopener">Open ShubhDate</a>`);
+    expect(W.PANCHANG_PAGE).toBe(read('app/index.html').match(/<link rel="canonical" href="(.*?)"/)![1]); // the app's home page
+    // the browser page reads the data file only: no engine, no module, no build step
+    expect(html).not.toMatch(/type="module"|assets\//);
+    expect(read('vite.config.ts')).not.toContain('widget');
+  });
+
+  it('it follows the rules for an embedded page', () => expectEmbeddedPage(dir, W.PANCHANG_PAGE));
+});
+
 // The whole of public/sw.js, run against a fake cache and network (as engine/test/sw-shell.test.ts does).
 describe('G2-3: the service worker never saves a widget page, its script or its data file', () => {
   const sw = read('public/sw.js');
@@ -177,7 +259,7 @@ describe('G2-3: the service worker never saves a widget page, its script or its 
 
   it('every widget file goes straight to the network and nothing is stored; any other file of the site still is', async () => {
     const s = boot();
-    expect(widgetFiles.length).toBeGreaterThanOrEqual(3);
+    expect(widgetFiles.length).toBe(6);
     for (const p of widgetFiles) {
       expect(await s.ask(p, p.endsWith('/') ? 'navigate' : p.endsWith('.json') ? 'cors' : 'no-cors'), p).toBe(false);
       if (p.endsWith('/')) expect(await s.ask(`${p}index.html`, 'navigate'), p).toBe(false);

@@ -2,6 +2,7 @@
 // script and data file, all under public/widget/. Every date and time comes from the engine; the browser page never
 // loads the engine, it reads the data file only.
 //   public/widget/next-ekadashi/  index.html, widget.js, data.json  ("Next Ekadashi")
+//   public/widget/panchang-today/ index.html, widget.js, data.json  ("Today's panchang")
 // A widget page stores nothing, sets no cookie, counts nothing and has no form. It says noindex, its canonical link is
 // the full page it is cut from, and it carries one visible link back that opens in a new tab.
 // public/sw.js leaves every address under widget/ alone, so none of these files is ever saved by the service worker.
@@ -9,8 +10,9 @@
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { civil } from '../../engine/time.ts';
+import { term } from '../../engine/explain.ts';
 import { PLACE, PLACE_LINE, SITE } from './page-copy.ts';
-import { DELHI, COLS, dayText, whenText, tithiText, guidePath, isMain } from './year-pages.ts';
+import { DELHI, COLS, MONTHS, ui, day, dayText, whenText, tithiText, guidePath, isMain } from './year-pages.ts';
 import { ROWS, EN as EKADASHI_EN, type EkadashiRow } from './ekadashi-pages.ts';
 
 export type Out = { path: string; text: string };
@@ -136,9 +138,92 @@ function ekadashiFiles(): Out[] {
   ];
 }
 
+// ---------------------------------------------------------------- 3b: Today's panchang -----------------------------------
+export const PANCHANG_DIR = 'public/widget/panchang-today';
+export const PANCHANG_NAME = "Today's panchang";
+/** The full page this widget is cut from, and the one link back: the app's home page. */
+export const PANCHANG_PAGE = `${SITE}/`;
+/** First and last day in the data file (New Delhi days). After the last day the widget shows only its last line. */
+export const PANCHANG_FROM = '2026-12-27', PANCHANG_TO = '2027-12-31';
+
+/** One day of the data file: what panchang() gives for New Delhi with North Indian settings. `tithi` and `nakshatra`
+ *  are the ones that hold at sunrise, as a panchang names a day; times are New Delhi clock times (IST). */
+export interface PanchangData { d: string; day: string; tithi: string; nakshatra: string; sunrise: string; sunset: string }
+const clock = (t: Date): string => { const c = civil(t, DELHI.tz); return `${pad(c.hour)}:${pad(c.minute)}`; };
+export function panchangRow(date: string): PanchangData {
+  const p = day(date);
+  const [y, m, d] = date.split('-').map(Number);
+  const t = p.tithi[0], n = p.nakshatra[0];
+  if (!t.atSunrise || !n.atSunrise) throw new Error(`no tithi or nakshatra at sunrise on ${date}`);
+  const tithi = term('tithi', t.name, 'en');
+  return {
+    d: date,
+    day: `${d} ${MONTHS.en[m - 1].slice(0, 3)} ${y}, ${term('vara', p.vara.short, 'en')}`,
+    tithi: t.name === 'Purnima' || t.name === 'Amavasya' ? tithi : `${term('paksha', t.paksha, 'en')} ${tithi}`,
+    nakshatra: term('nakshatra', n.name, 'en'),
+    sunrise: clock(p.sunrise), sunset: clock(p.sunset),
+  };
+}
+export function panchangRows(): PanchangData[] {
+  const out: PanchangData[] = [];
+  for (let t = Date.parse(`${PANCHANG_FROM}T00:00:00Z`); t <= Date.parse(`${PANCHANG_TO}T00:00:00Z`); t += 86400000) out.push(panchangRow(new Date(t).toISOString().slice(0, 10)));
+  return out;
+}
+
+const PANCHANG_JS = `// ShubhDate widget "Today's panchang" (public/widget/panchang-today/). Written by tools/dev/widget-pages.ts: change it there.
+// It reads data.json, which holds one row per New Delhi day worked out by ShubhDate's engine, and shows today's row.
+// It stores nothing, sets no cookie and sends nothing anywhere.
+
+/** Today's civil date in New Delhi as 'YYYY-MM-DD'. India has one time zone, UTC+5:30, with no daylight saving time. */
+function delhiToday(now) {
+  return new Date(now.getTime() + 330 * 60000).toISOString().slice(0, 10);
+}
+/** The row of that day, or null when the data file has none (before its first day or after its last). */
+function rowOf(rows, today) {
+  for (var i = 0; i < rows.length; i++) if (rows[i].d === today) return rows[i];
+  return null;
+}
+/** Fills the card and shows it. With no row for today the card stays hidden. */
+function show(doc, row) {
+  if (!row) return;
+  var set = function (id, text) { doc.getElementById(id).textContent = text; };
+  set('day', row.day);
+  set('tithi', row.tithi);
+  set('nakshatra', row.nakshatra);
+  set('sunrise', row.sunrise);
+  set('sunset', row.sunset);
+  doc.getElementById('card').hidden = false;
+}
+fetch('data.json')
+  .then(function (res) { return res.ok ? res.json() : null; })
+  .then(function (data) { if (data) show(document, rowOf(data.rows, delhiToday(new Date()))); })
+  .catch(function () { /* the line with the link is already on the page */ });
+`;
+
+function panchangFiles(): Out[] {
+  const html = page({
+    title: `${PANCHANG_NAME}, ${PLACE.en} | ShubhDate`,
+    canonical: PANCHANG_PAGE,
+    card: `    <h1>${PANCHANG_NAME}</h1>
+    <p class="big" id="day"></p>
+    <dl>
+      <dt>${ui('en', 'today.tithi')}</dt><dd id="tithi"></dd>
+      <dt>${ui('en', 'today.nakshatra')}</dt><dd id="nakshatra"></dd>
+      <dt>${ui('en', 'today.sunrise')}</dt><dd id="sunrise"></dd>
+      <dt>${ui('en', 'today.sunset')}</dt><dd id="sunset"></dd>
+    </dl>`,
+    more: `For ${PLACE.en}. <a href="${PANCHANG_PAGE}" target="_blank" rel="noopener">Open ShubhDate</a> for your own city.`,
+  });
+  return [
+    { path: `${PANCHANG_DIR}/index.html`, text: html },
+    { path: `${PANCHANG_DIR}/widget.js`, text: PANCHANG_JS },
+    { path: `${PANCHANG_DIR}/data.json`, text: dataFile({ place: PLACE.en, from: PANCHANG_FROM, to: PANCHANG_TO }, panchangRows()) },
+  ];
+}
+
 // ---------------------------------------------------------------- all files ----------------------------------------------
 export function build(): Out[] {
-  return [...ekadashiFiles()];
+  return [...ekadashiFiles(), ...panchangFiles()];
 }
 
 if (isMain('widget-pages.ts')) {
