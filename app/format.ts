@@ -26,6 +26,12 @@ export function localIsoDate(d: Date = new Date()): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
+/** A calendar month as text, e.g. "January 2027", in the same languages as fmtIsoDate. */
+export function fmtIsoMonth(year: number, month: number, lang: string): string {
+  const locale = lang === 'hi' || lang === 'mr' ? 'hi-IN' : lang === 'gu' ? 'gu-IN' : 'en-GB';
+  return new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(year, month - 1, 1, 12)));
+}
+
 export function fmtIsoDate(iso: string, lang: string): string {
   const [y, m, d] = iso.split('-').map(Number);
   const locale = lang === 'hi' || lang === 'mr' ? 'hi-IN' : lang === 'gu' ? 'gu-IN' : 'en-GB';

@@ -6,6 +6,8 @@ import { dayFlags } from '../engine/flags.ts';
 import { findMuhurta, scoreDay, loadPack, EVENT_IDS, type MuhurtaRequest } from '../engine/muhurta.ts';
 import { explain, sankalpa, renderReason, renderCaveat, term, type Lang } from '../engine/explain.ts';
 import { festivals } from '../engine/festivals.ts';
+import { monthGrid } from '../engine/month.ts';
+import { VARA_SHORT } from '../engine/names.ts';
 import { personal, janma } from '../engine/personal.ts';
 import { ayanamsaAt } from '../engine/astro.ts';
 import { buildReport } from '../engine/report.ts';
@@ -65,6 +67,27 @@ const ops: Record<string, (a: any) => any> = {
     };
   },
   festivals: ({ from, to, place, opts, lang }) => festivals(from, to, place, opts).map(f => ({ ...f, name: f.names[lang] ?? f.names.en, window: f.window ? { ...f.window, start: iso(f.window.start), end: iso(f.window.end) } : null, moonrise: iso(f.moonrise ?? null), span: f.span ? { start: iso(f.span.start), end: iso(f.span.end) } : null, bhadraNote: f.bhadraNote ? { until: iso(f.bhadraNote.until) } : null, instant: iso(f.instant ?? null), noteText: f.note ? renderCaveat(f.note, lang) : null })),
+  // One month for the calendar view: each day's tithi and nakshatra at sunrise, with that month's festivals joined on.
+  month: ({ year, month, place, opts, lang }) => {
+    const days = monthGrid(year, month, place, opts ?? {});
+    const L = (kind: any, v: any) => term(kind, v, lang);
+    const byDate = new Map<string, { id: string; name: string; vrat: boolean }[]>();
+    for (const f of festivals(days[0].date, days[days.length - 1].date, place, { region: opts?.region })) {
+      const list = byDate.get(f.date) ?? []; list.push({ id: f.id, name: (f.names as any)[lang] ?? f.names.en, vrat: f.id === 'ekadashi' || f.id === 'purnima' }); byDate.set(f.date, list);
+    }
+    // The full-moon mark goes on the Purnima fast day when the month has one (the tithi can be gone by the next sunrise).
+    const hasPurnima = [...byDate.values()].some(l => l.some(f => f.id === 'purnima'));
+    const fullDay = (d: { date: string; moon: 'full' | 'new' | null }) => hasPurnima ? ((byDate.get(d.date) ?? []).some(f => f.id === 'purnima') ? 'full' : d.moon === 'new' ? 'new' : null) : d.moon;
+    const uniq = <T,>(a: T[]) => a.filter((v, i) => a.indexOf(v) === i);
+    const system = opts?.region === 'south' ? 'shaka' : 'vikram';
+    return {
+      year, month,
+      days: days.map(d => ({ date: d.date, day: d.day, dow: d.dow, tithi: L('tithi', d.tithiName), tithiFull: `${L('paksha', d.paksha)} ${L('tithi', d.tithiName)}`, nakshatra: L('nakshatra', d.nakshatraName), moon: fullDay(d), fests: byDate.get(d.date) ?? [] })),
+      weekdays: VARA_SHORT.map(s => ({ en: s, local: L('vara', s) })),
+      masa: uniq(days.map(d => (d.masaAdhika ? 'Adhika ' : '') + L('masa', d.masaName))),
+      samvat: { system, years: uniq(days.map(d => system === 'shaka' ? d.samvat.shaka : opts?.region === 'west' ? d.samvat.vikramGujarati : d.samvat.vikram)) },
+    };
+  },
   packs: ({ lang }) => EVENT_IDS.map(id => { const p = loadPack(id); return { id, name: p.names[lang] ?? p.names.en, invocation: p.invocation, sources: p.sources }; }),
   janma: ({ birth, lang }) => { const j = janma(birth); return { ...j, candidates: j.candidates.map(c => ({ ...c, nakshatraLabel: term('nakshatra', c.nakshatraName, lang), rashiLabel: term('rashi', c.rashiName, lang) })) }; },
   naam: ({ req, lang }) => {

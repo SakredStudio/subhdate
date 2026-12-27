@@ -1,6 +1,8 @@
 // ShubhDate app shell: hash router, settings, screens. Vanilla ES modules; engine runs in a Web Worker.
 import UI from '../i18n/ui.json' with { type: 'json' };
 import { nearest, moreBlock, wireMore } from './festival-list.ts';
+import { calendarHtml, wireCalendar, viewSwitch, firstPick, type CalMonth, type CalText } from './festival-calendar.ts';
+import { parseMonth } from '../engine/month.ts';
 import { CITIES, searchCities, cityAtPosition, snapToListedCity, normTz, type City } from './cities.ts';
 import { call, dayCached, abandonPending } from './engine-client.ts';
 import { db, type SavedItem } from './db.ts';
@@ -14,7 +16,7 @@ import { webOffer, startWebCheckout, claimWebPurchase, restoreWebPurchase, takeP
 import { renderNaam, openSavedNaam } from './screens/naam.ts';
 import { renderMilan, openSavedMilan } from './screens/milan.ts';
 import { renderShagun } from './screens/shagun.ts';
-import { humanSource, fmtIsoDate } from './format.ts';
+import { humanSource, fmtIsoDate, fmtIsoMonth } from './format.ts';
 import { isEntitled, isReportUnlocked as reportUnlockedFor, reportAccess, creditsRemaining, useStore, consumeReport, listMyReports, type MyReport, type ReportAccess } from './entitlement.ts';
 import { refreshIfStale, restorePurchases, restoreSilently, playBillingState, isAndroidWebView, markBought, forgetDevice, openManageSubscriptions, PurchaseError } from './billing.ts';
 import { playAppDetector, chromeTabWithApp, TWA_FLAG, type PlayAppState } from './play-detect.ts';
@@ -426,9 +428,30 @@ function downloadIcs(name: string, w: any, d: any, city: string) {
 const VRATS = ['ekadashi', 'purnima'];
 /** Purnima's begin and end, and its sunrise day when that is the day after the fast. */
 const purnimaTimes = (f: any) => `${t('fest.span', { start: fmtMoment(f.span.start), end: fmtMoment(f.span.end) })}${f.sunriseDate ? `<br>${t('fest.alsoSunrise', { date: fmtDate(f.sunriseDate) })}` : ''}`;
-async function renderFestivals() {
+const calText = (): CalText => ({ esc, t, monthTitle: (y, mo) => fmtIsoMonth(y, mo, S.lang), fmtDate });
+const calMem = new Map<string, CalMonth>();
+/** One month for the calendar view; kept in memory and between visits like the festival list. */
+async function monthFor(year: number, month: number): Promise<CalMonth> {
+  const key = `month|${year}-${month}|${S.city.lat}|${S.city.lon}|${S.city.tz}|${S.region}|${S.monthSystem}|${S.sunrise}|${S.lang}|${FEST_CACHE_V}`;
+  const hit = calMem.get(key) ?? await db.cacheGet<CalMonth>(key);
+  if (hit) { calMem.set(key, hit); return hit; }
+  const r = await call<CalMonth>('month', { year, month, place: place(), opts: engineOpts(), lang: S.lang });
+  calMem.set(key, r); void db.cacheSet(key, r); return r;
+}
+async function renderFestCalendar(monthArg?: string) {
   const seq = navSeq;
-  view.innerHTML = `<h1>${t('fest.title')}</h1><p class="muted small">${t('fest.sub')} · ${esc(S.city.name)}</p><div class="skeleton"></div><div class="skeleton"></div>`;
+  const today = todayIso();
+  const [year, month] = parseMonth(monthArg) ?? parseMonth(today.slice(0, 7))!;
+  const head = `<h1>${t('fest.title')}</h1><p class="muted small">${t('fest.sub')} · ${esc(S.city.name)}</p>${viewSwitch('calendar', calText())}`;
+  view.innerHTML = `${head}<div class="skeleton"></div><div class="skeleton"></div>`;
+  let data: CalMonth; try { data = await monthFor(year, month); if (isStale(seq)) return; } catch (e: any) { if (isStale(seq)) return; view.innerHTML = `${head}<div class="card">Error ${esc(e.message)}</div>`; return; }
+  view.innerHTML = head + calendarHtml(data, today, firstPick(data, today), calText());
+  wireCalendar(view, data, calText());
+}
+async function renderFestivals(sub?: string, monthArg?: string) {
+  if (sub === 'calendar') return renderFestCalendar(monthArg);
+  const seq = navSeq;
+  view.innerHTML = `<h1>${t('fest.title')}</h1><p class="muted small">${t('fest.sub')} · ${esc(S.city.name)}</p>${viewSwitch('list', calText())}<div class="skeleton"></div><div class="skeleton"></div>`;
   const from = addIso(todayIso(), -3); const to = addIso(from, 200);
   let list: any[]; try { list = await festivalsFor(from, to); if (isStale(seq)) return; } catch (e: any) { if (isStale(seq)) return; view.innerHTML += `<div class="card">Error ${esc(e.message)}</div>`; return; }
   const today = todayIso();
@@ -444,7 +467,7 @@ async function renderFestivals() {
   const puRow = (f: any) => `<div class="row"><span class="k">${esc(fmtDate(f.date))}</span><span class="v small">${esc(f.tithiLabel)}${f.moonrise ? ` · ${t('fest.moonrise')} ${fmtTime(f.moonrise)}` : ''}</span></div><p class="small muted">${purnimaTimes(f)}</p>`;
   const more = (id: string, rest: any[], row: (f: any) => string) => moreBlock(id, rest.map(row).join(''), rest.length, esc(t('fest.more', { n: rest.length })), esc(t('fest.less')));
   const puName = [...pu.shown, ...pu.rest][0]?.name ?? 'Purnima';
-  view.innerHTML = `<h1>${t('fest.title')}</h1><p class="muted small">${t('fest.sub')} · ${esc(S.city.name)}</p>
+  view.innerHTML = `<h1>${t('fest.title')}</h1><p class="muted small">${t('fest.sub')} · ${esc(S.city.name)}</p>${viewSwitch('list', calText())}
   ${main.shown.map(festCard).join('')}
   ${more('fest-more-main', main.rest, festCard)}
   <div class="card" id="ekadashi"><div class="label">Ekadashi (Smarta)</div>${ek.shown.map(ekRow).join('')}${more('fest-more-ek', ek.rest, ekRow)}</div>
@@ -875,7 +898,7 @@ function route() {
       const key = reportKey(), req = lastReq && !lastReq.monthSystem ? { ...lastReq, monthSystem: S.monthSystem } : lastReq;
       return renderReport(view, { isCurrent: ((q) => () => !isStale(q))(navSeq), t, lang: S.lang, tz: tz(), cityName: S.city.name, region: S.region, base: BASE, esc, fmtTime, fmtTimeD, fmtDate, scoreRing, toast, call, lastReq: req, reportKey: key, webShop, payError: showPayError, access: () => muhurtaAccess(key), useCredit: (info) => useReportCredit(key, { req, label: info.label, city: info.city }) });
     }
-    case 'festivals': return renderFestivals();
+    case 'festivals': return renderFestivals(arg, rest[0]);
     case 'saved': return renderSaved();
     case 'settings': return renderSettings();
     case 'about': view.innerHTML = aboutHtml(t); return;
