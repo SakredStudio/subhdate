@@ -339,7 +339,9 @@ describe('G2-3: the service worker never saves a widget page, its script or its 
     for (const p of ['/', '/index.html', '/ekadashi-2027/', '/widgets/', '/privacy.html', '/assets/widget/x.js']) expect(isWidget(p, '/'), p).toBe(false);
     expect(isWidget('/subhdate/widget/next-ekadashi/', '/subhdate/')).toBe(true); // a sub-path scope works the same way
     expect(sw.match(/const SHELL = \[(.*?)\];/)![1]).not.toContain('widget');
-    expect(sw).toContain("const VERSION = 'shubhdate-v38'"); // not raised: no file on the precache list changed
+    // The cache name is not pinned here: this job did not raise it (no file on the precache list changed), and
+    // engine/test/sw-shell.test.ts holds its value, which moves with every app release on main.
+    expect(sw).toMatch(/const VERSION = 'shubhdate-v\d+';/);
   });
 
   it('no widget address is in sitemap.xml', () => {
