@@ -602,7 +602,7 @@ function renderWelcome() {
   view.querySelectorAll('[data-lang]').forEach(el => el.addEventListener('click', () => { S.lang = (el as HTMLElement).dataset.lang as Lang; saveSettings(); updateChrome(); renderWelcome(); }));
   view.querySelector('#w-city')!.addEventListener('click', () => cityPicker(c => { S.city = c; saveSettings(); updateChrome(); renderWelcome(); }));
   view.querySelector('#w-region')!.addEventListener('change', e => { S.region = (e.target as HTMLSelectElement).value as any; S.monthSystem = S.region === 'north' || S.region === 'diaspora' ? 'purnimanta' : 'amanta'; saveSettings(); });
-  view.querySelector('#w-go')!.addEventListener('click', () => { S.onboarded = true; saveSettings(); if (deep) route(); else location.hash = '#/today'; });
+  view.querySelector('#w-go')!.addEventListener('click', () => { S.onboarded = true; saveSettings(); if (deep || location.hash === '#/today') route(); else location.hash = '#/today'; }); // already on #/today: setting the same hash fires no hashchange
 }
 
 // ---------- Report gate ----------
