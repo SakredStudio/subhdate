@@ -104,9 +104,10 @@ describe('wiring, texts and the garland', () => {
       expect((UI as any)[lang][k], `${lang} ${k}`).toBeTruthy();
     for (const lang of ['en', 'hi', 'gu', 'hinglish']) { expect((UI as any)[lang]['cal.vikram']).toContain('{n}'); expect((UI as any)[lang]['cal.shaka']).toContain('{n}'); }
   });
-  it('the garland is our own file, sits above the top bar, and shows only on a wide screen', () => {
+  it('the garland is our own file, sits inside the top bar, and shows only on a wide screen', () => {
     const html = readFileSync(new URL('../../app/index.html', import.meta.url), 'utf8');
-    expect(html).toMatch(/<div class="garland" aria-hidden="true"><\/div>\s*<header class="topbar">/);
+    expect(html).toMatch(/<header class="topbar">\s*<a href="#\/today" class="brand">[\s\S]*?<\/a>\s*<div class="garland" aria-hidden="true"><\/div>\s*<div class="top-actions">/);
+    expect(html.match(/class="garland"/g)).toHaveLength(1);
     expect(existsSync(new URL('../../public/garland.svg', import.meta.url))).toBe(true);
     const svg = readFileSync(new URL('../../public/garland.svg', import.meta.url), 'utf8');
     expect(svg).not.toMatch(/<script|<image|href="http|xlink:href="http|<foreignObject/);
