@@ -111,6 +111,9 @@ describe('wiring, texts and the garland', () => {
     const svg = readFileSync(new URL('../../public/garland.svg', import.meta.url), 'utf8');
     expect(svg).not.toMatch(/<script|<image|href="http|xlink:href="http|<foreignObject/);
     const css = readFileSync(new URL('../../app/styles.css', import.meta.url), 'utf8');
+    // The built stylesheet lives in /assets/, so a relative address would look for /assets/garland.svg (seen live, 27 Dec 2026).
+    expect(css).toContain("url('/garland.svg')");
+    expect(css).not.toMatch(/url\(['"]?\.\.?\//);
     expect(css).toMatch(/\n\.garland \{ display: none; \}\n@media \(min-width: 1100px\) \{\n  \.garland \{ display: block;/);
   });
 });

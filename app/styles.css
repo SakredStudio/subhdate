@@ -357,6 +357,6 @@ ul.reasons li.avoid::marker { color: var(--avoid); }
 /* A marigold garland along the top of the page on a computer screen (our own drawing, public/garland.svg) */
 .garland { display: none; }
 @media (min-width: 1100px) {
-  .garland { display: block; position: relative; z-index: 1; height: 68px; background: url('./garland.svg') repeat-x center top / 200px 68px; pointer-events: none; }
+  .garland { display: block; position: relative; z-index: 1; height: 68px; background: url('/garland.svg') repeat-x center top / 200px 68px; pointer-events: none; }
   .garland + .topbar { margin-top: 0; }
 }
