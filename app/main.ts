@@ -4,6 +4,7 @@ import { CITIES, searchCities, cityAtPosition, snapToListedCity, normTz, type Ci
 import { call, dayCached, abandonPending } from './engine-client.ts';
 import { db, type SavedItem } from './db.ts';
 import { skyWheel } from './sky-wheel.ts';
+import { sunCurve, hoursMinutes } from './sun-curve.ts';
 import { aboutHtml, privacyHtml } from './screens/about.ts';
 import { WAITLIST_URL, IS_PLACEHOLDER } from './config.ts';
 import { renderReport } from './screens/report.ts';
@@ -764,9 +765,7 @@ async function updateDesktopRails(force = false, nowOnly = false) {
     // Sun position along daylight arc
     const sr = d.sunrise ? new Date(d.sunrise).getTime() : now - 3600000;
     const ss = d.sunset ? new Date(d.sunset).getTime() : now + 3600000;
-    const sunT = Math.max(0, Math.min(1, (now - sr) / Math.max(1, ss - sr)));
-    const sx = (16 + sunT * 208).toFixed(1);
-    const sy = (54 - Math.sin(sunT * Math.PI) * 40).toFixed(1);
+    const sun = sunCurve(sr, ss, now, fmtTime(new Date((sr + ss) / 2).toISOString()));
     const masa = S.monthSystem === 'amanta' ? d.masa.amanta : d.masa.purnimanta;
 
     left.innerHTML = `
@@ -783,14 +782,9 @@ async function updateDesktopRails(force = false, nowOnly = false) {
       </div>
       <div class="rail-card sky">
         <div class="label">${esc(t('today.sunrise'))} &amp; ${esc(t('today.sunset'))}</div>
-        <svg class="sun-arc" viewBox="0 0 240 64" aria-hidden="true">
-          <path d="M16 54 Q120 -26 224 54" fill="none" stroke="rgba(188,139,44,0.35)" stroke-width="2" stroke-dasharray="4 4"/>
-          <line x1="8" y1="54" x2="232" y2="54" stroke="rgba(188,139,44,0.22)" stroke-width="1"/>
-          <circle cx="${sx}" cy="${sy}" r="8" fill="#D97706" opacity="0.28"/>
-          <circle cx="${sx}" cy="${sy}" r="5" fill="#D97706"/>
-        </svg>
-        <div class="row"><span class="k">☀ ${esc(t('today.sunrise'))}</span><span class="v"><b>${fmtTime(d.sunrise)}</b></span></div>
-        <div class="row"><span class="k">🌇 ${esc(t('today.sunset'))}</span><span class="v"><b>${fmtTime(d.sunset)}</b></span></div>
+        <div class="sun-ends"><div><span class="small muted">☀ ${esc(t('today.sunrise'))}</span><b>${fmtTime(d.sunrise)}</b></div><div><span class="small muted">${esc(t('today.sunset'))} 🌇</span><b>${fmtTime(d.sunset)}</b></div></div>
+        ${sun.svg}
+        <div class="sun-ends foot"><div><span class="small muted">${esc(t('today.day'))}</span><b>${hoursMinutes(sun.dayMs)}</b></div><div><span class="small muted">${esc(t('today.night'))}</span><b>${hoursMinutes(sun.nightMs)}</b></div></div>
         <div class="row"><span class="k">${esc(t('today.tithi'))}</span><span class="v small"><b>${esc(d.tithi[0]?.label ?? '')}</b></span></div>
         <div class="row"><span class="k">${esc(t('today.nakshatra'))}</span><span class="v small"><b>${esc(d.nakshatra[0]?.label ?? '')}</b></span></div>
         <div class="row"><span class="k">${esc(t('today.masa'))}</span><span class="v small">${esc(masa.label)} · ${esc(d.pakshaLabel)}</span></div>

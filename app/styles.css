@@ -258,7 +258,24 @@ ul.reasons li.avoid::marker { color: var(--avoid); }
   .rail-slot-title { font-family: var(--serif); font-size: 21px; font-weight: 500; line-height: 1.15; color: var(--text); }
   .slot-bar { height: 5px; border-radius: 4px; background: var(--line); overflow: hidden; margin-top: 8px; }
   .slot-bar > span { display: block; height: 100%; border-radius: 4px; background: linear-gradient(90deg, #D97706, #16A34A); }
-  .sun-arc { width: 100%; height: 68px; display: block; margin: 4px 0; }
+  .sun-arc { width: 100%; height: auto; display: block; margin: 6px 0 4px; overflow: visible; }
+  .sun-arc .sun-day { fill: rgba(188, 139, 44, 0.13); }
+  .sun-arc .sun-night { fill: var(--purple); opacity: 0.13; }
+  .sun-arc .sun-night-gone { fill: var(--purple); opacity: 0.5; }
+  .sun-arc .sun-path { fill: none; stroke: var(--gold); stroke-width: 1.4; opacity: 0.7; }
+  .sun-arc .sun-horizon { stroke: var(--gold); stroke-width: 1; opacity: 0.35; }
+  .sun-arc .sun-ticks line { stroke: var(--gold); stroke-width: 1; stroke-dasharray: 2 3; opacity: 0.45; }
+  .sun-arc .sun-noon { font-size: 10px; font-weight: 600; fill: var(--text); opacity: 0.6; }
+  .sun-arc .sun-dot { fill: #D97706; stroke: #FFF7E6; stroke-width: 1.5; }
+  .sun-arc .sun-halo { fill: #D97706; opacity: 0.25; }
+  .sun-arc .sun-dot.night { fill: #E9E4F5; stroke: var(--purple); }
+  .sun-arc .sun-halo.night { fill: var(--purple); opacity: 0.3; }
+  .sun-ends { display: flex; justify-content: space-between; gap: 8px; margin-top: 6px; }
+  .sun-ends > div { display: flex; flex-direction: column; }
+  .sun-ends > div:last-child { text-align: right; }
+  .sun-ends b { font-family: var(--serif); font-size: 21px; font-weight: 500; line-height: 1.15; color: var(--text); }
+  .sun-ends.foot { margin: 0 0 6px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+  .sun-ends.foot b { font-size: 16px; }
   .fest-mini { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); text-decoration: none; color: inherit; transition: transform .15s; }
   .fest-mini:last-of-type { border-bottom: 0; }
   .fest-mini:hover { transform: translateX(3px); }
