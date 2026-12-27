@@ -25,7 +25,8 @@ function pages(dir: string): string[] {
   }
   return out;
 }
-const ALL = pages('public');
+// G2-3: the embeddable widgets (public/widget/...) are not search pages: they say noindex and belong to no guide. engine/test/widgets.test.ts checks them.
+const ALL = pages('public').filter(p => !p.startsWith('public/widget/'));
 const unesc = (s: string) => s.replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
 const faqLd = (html: string) => {
   const m = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/);

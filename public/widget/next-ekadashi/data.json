@@ -1,0 +1,30 @@
+{
+  "place": "New Delhi (IST)",
+  "rows": [
+    {"fast":"2027-01-03","date":"3 Jan, Sunday","tithi":"Pausha Krishna Ekadashi","begins":"2 Jan, 14:24","ends":"3 Jan, 16:08","endsOn":"2027-01-03"},
+    {"fast":"2027-01-18","date":"18 Jan, Monday","tithi":"Pausha Shukla Ekadashi","begins":"18 Jan, 10:27","ends":"19 Jan, 07:49","endsOn":"2027-01-19"},
+    {"fast":"2027-02-02","date":"2 Feb, Tuesday","tithi":"Magha Krishna Ekadashi","begins":"1 Feb, 08:41","ends":"2 Feb, 11:10","endsOn":"2027-02-02"},
+    {"fast":"2027-02-17","date":"17 Feb, Wednesday","tithi":"Magha Shukla Ekadashi","begins":"16 Feb, 20:19","ends":"17 Feb, 17:32","endsOn":"2027-02-17"},
+    {"fast":"2027-03-04","date":"4 Mar, Thursday","tithi":"Phalguna Krishna Ekadashi","begins":"3 Mar, 04:44","ends":"4 Mar, 07:24","endsOn":"2027-03-04"},
+    {"fast":"2027-03-18","date":"18 Mar, Thursday","tithi":"Phalguna Shukla Ekadashi","begins":"18 Mar, 04:21","ends":"19 Mar, 01:51","endsOn":"2027-03-19"},
+    {"fast":"2027-04-02","date":"2 Apr, Friday","tithi":"Chaitra Krishna Ekadashi","begins":"2 Apr, 00:45","ends":"3 Apr, 02:52","endsOn":"2027-04-03"},
+    {"fast":"2027-04-17","date":"17 Apr, Saturday","tithi":"Chaitra Shukla Ekadashi","begins":"16 Apr, 11:22","ends":"17 Apr, 09:28","endsOn":"2027-04-17"},
+    {"fast":"2027-05-02","date":"2 May, Sunday","tithi":"Vaishakha Krishna Ekadashi","begins":"1 May, 18:54","ends":"2 May, 19:52","endsOn":"2027-05-02"},
+    {"fast":"2027-05-16","date":"16 May, Sunday","tithi":"Vaishakha Shukla Ekadashi","begins":"15 May, 18:17","ends":"16 May, 17:13","endsOn":"2027-05-16"},
+    {"fast":"2027-06-01","date":"1 Jun, Tuesday","tithi":"Jyeshtha Krishna Ekadashi","begins":"31 May, 10:02","ends":"1 Jun, 09:40","endsOn":"2027-06-01"},
+    {"fast":"2027-06-14","date":"14 Jun, Monday","tithi":"Jyeshtha Shukla Ekadashi","begins":"14 Jun, 02:12","ends":"15 Jun, 02:08","endsOn":"2027-06-15"},
+    {"fast":"2027-06-30","date":"30 Jun, Wednesday","tithi":"Ashadha Krishna Ekadashi","begins":"29 Jun, 22:04","ends":"30 Jun, 20:31","endsOn":"2027-06-30"},
+    {"fast":"2027-07-14","date":"14 Jul, Wednesday","tithi":"Ashadha Shukla Ekadashi","begins":"13 Jul, 12:09","ends":"14 Jul, 13:10","endsOn":"2027-07-14"},
+    {"fast":"2027-07-29","date":"29 Jul, Thursday","tithi":"Shravana Krishna Ekadashi","begins":"29 Jul, 07:34","ends":"30 Jul, 05:13","endsOn":"2027-07-30"},
+    {"fast":"2027-08-12","date":"12 Aug, Thursday","tithi":"Shravana Shukla Ekadashi","begins":"12 Aug, 00:59","ends":"13 Aug, 03:00","endsOn":"2027-08-13"},
+    {"fast":"2027-08-28","date":"28 Aug, Saturday","tithi":"Bhadrapada Krishna Ekadashi","begins":"27 Aug, 15:25","ends":"28 Aug, 12:42","endsOn":"2027-08-28"},
+    {"fast":"2027-09-11","date":"11 Sep, Saturday","tithi":"Bhadrapada Shukla Ekadashi","begins":"10 Sep, 17:00","ends":"11 Sep, 19:36","endsOn":"2027-09-11"},
+    {"fast":"2027-09-26","date":"26 Sep, Sunday","tithi":"Ashwina Krishna Ekadashi","begins":"25 Sep, 22:31","ends":"26 Sep, 19:49","endsOn":"2027-09-26"},
+    {"fast":"2027-10-11","date":"11 Oct, Monday","tithi":"Ashwina Shukla Ekadashi","begins":"10 Oct, 11:41","ends":"11 Oct, 14:08","endsOn":"2027-10-11"},
+    {"fast":"2027-10-25","date":"25 Oct, Monday","tithi":"Kartika Krishna Ekadashi","begins":"25 Oct, 05:40","ends":"26 Oct, 03:22","endsOn":"2027-10-26"},
+    {"fast":"2027-11-10","date":"10 Nov, Wednesday","tithi":"Kartika Shukla Ekadashi","begins":"9 Nov, 07:34","ends":"10 Nov, 09:11","endsOn":"2027-11-10"},
+    {"fast":"2027-11-24","date":"24 Nov, Wednesday","tithi":"Margashirsha Krishna Ekadashi","begins":"23 Nov, 13:45","ends":"24 Nov, 12:11","endsOn":"2027-11-24"},
+    {"fast":"2027-12-09","date":"9 Dec, Thursday","tithi":"Margashirsha Shukla Ekadashi","begins":"9 Dec, 02:59","ends":"10 Dec, 03:20","endsOn":"2027-12-10"},
+    {"fast":"2027-12-23","date":"23 Dec, Thursday","tithi":"Pausha Krishna Ekadashi","begins":"22 Dec, 23:41","ends":"23 Dec, 23:12","endsOn":"2027-12-23"}
+  ]
+}
