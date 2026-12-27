@@ -10,6 +10,11 @@ function isAppShell(pathname, scopePath) {
 function shouldCacheShell(pathname, scopePath, res) {
   return isAppShell(pathname, scopePath) && !!res && res.ok === true && res.redirected !== true;
 }
+/** An embeddable widget (public/widget/...): its page, its script or its data file. The fetch handler leaves these to
+    the browser, so none of them is ever saved here (engine/test/widgets.test.ts runs this file to check). */
+function isWidget(pathname, scopePath) {
+  return pathname.startsWith(scopePath + 'widget/');
+}
 /* SHELL-RULES-END */
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/mark-84.png', './hero.webp', './report-lotus.webp', './privacy.html', './refunds.html', './pulse.js', './ios-hint.js'];
 self.addEventListener('install', (e) => {
@@ -25,6 +30,7 @@ self.addEventListener('fetch', (e) => {
   const sameOrigin = url.origin === self.location.origin;
   const isFont = url.hostname.endsWith('gstatic.com') || url.hostname.endsWith('googleapis.com');
   if (!sameOrigin && !isFont) return;
+  if (sameOrigin && isWidget(url.pathname, new URL(self.registration.scope).pathname)) return;
   if (req.mode === 'navigate') {
     // cache: 'no-cache' revalidates with GitHub Pages every time, so a new deploy is never hidden behind the 10-minute HTTP cache.
     const scopePath = new URL(self.registration.scope).pathname;

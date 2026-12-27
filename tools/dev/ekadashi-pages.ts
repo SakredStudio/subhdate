@@ -80,6 +80,9 @@ const C: Record<L, { title: string; desc: string; h1: string; lead: string; cta:
   },
 };
 
+/** For the "Next Ekadashi" widget (tools/dev/widget-pages.ts): the English page's own title and its Ekadashi (Smarta) line. */
+export const EN = { title: C.en.title, conv: C.en.conv };
+
 export function build(): Page[] {
   if (!n) throw new Error('no Ekadashi date is confirmed');
   return LANGS.map(l => {

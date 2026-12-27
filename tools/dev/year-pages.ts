@@ -139,7 +139,7 @@ export interface Spec {
 const FONT: Record<L, string> = { en: '', hi: '&family=Noto+Sans+Devanagari:wght@400;500;600', gu: '&family=Noto+Sans+Gujarati:wght@400;500;600' };
 const SCRIPT_FONT: Record<L, string> = { en: '', hi: "'Noto Sans Devanagari', ", gu: "'Noto Sans Gujarati', " };
 const ROOT: Record<L, string> = { en: '../', hi: '../../', gu: '../../' };
-const W: Record<L, { app: string; open: string; faqH: string; foot: string; read: (text: string) => string; lang: string }> = {
+export const W: Record<L, { app: string; open: string; faqH: string; foot: string; read: (text: string) => string; lang: string }> = {
   en: { app: 'Get the Android app', open: 'Open ShubhDate', faqH: 'Questions', foot: 'ShubhDate by Sakred Studio (17899181 CANADA INC.), Toronto.', read: t => `${t} in English`, lang: 'English' },
   hi: { app: 'Android ऐप लें', open: 'ShubhDate खोलें', faqH: 'सवाल', foot: 'ShubhDate, Sakred Studio (17899181 CANADA INC.), टोरंटो।', read: t => `${t}: हिंदी में पढ़ें`, lang: 'हिंदी' },
   gu: { app: 'Android ઍપ મેળવો', open: 'ShubhDate ખોલો', faqH: 'પ્રશ્નો', foot: 'ShubhDate, Sakred Studio (17899181 CANADA INC.), ટોરોન્ટો.', read: t => `${t}: ગુજરાતીમાં વાંચો`, lang: 'ગુજરાતી' },

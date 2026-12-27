@@ -25,7 +25,9 @@ function pages(dir: string): string[] {
   }
   return out;
 }
-const ALL = pages('public');
+// G2-3: the embeddable widgets (public/widget/...) and the page that hands out their code (public/widgets/) are not
+// search pages of a guide; the widgets say noindex. engine/test/widgets.test.ts checks them.
+const ALL = pages('public').filter(p => !p.startsWith('public/widget/') && !p.startsWith('public/widgets/'));
 const unesc = (s: string) => s.replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
 const faqLd = (html: string) => {
   const m = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/);
@@ -257,10 +259,10 @@ describe('G1-5: the four 2027 lists in three languages', () => {
     }
   });
 
-  it('sitemap.xml: 108 addresses, each once, the twelve new ones among them, and every address is a file the site serves', () => {
+  it('sitemap.xml: 109 addresses (G2-3c added /widgets/), each once, the twelve new ones among them, and every address is a file the site serves', () => {
     const locs = [...read('public/sitemap.xml').matchAll(/<loc>(.*?)<\/loc>/g)].map(m => m[1]);
-    expect(locs.length).toBe(108);
-    expect(new Set(locs).size).toBe(108);
+    expect(locs.length).toBe(109);
+    expect(new Set(locs).size).toBe(109);
     for (const [id] of LISTS) for (const l of LANGS3) expect(locs, `${id} ${l}`).toContain(`${SITE}${guidePath(id, l)}`);
     for (const loc of locs) {
       expect(loc.startsWith(`${SITE}/`), loc).toBe(true);
