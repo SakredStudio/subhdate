@@ -3,16 +3,17 @@
 // loads the engine, it reads the data file only.
 //   public/widget/next-ekadashi/  index.html, widget.js, data.json  ("Next Ekadashi")
 //   public/widget/panchang-today/ index.html, widget.js, data.json  ("Today's panchang")
+// and public/widgets/index.html, a normal page (English, in sitemap.xml) that hands out the code to copy.
 // A widget page stores nothing, sets no cookie, counts nothing and has no form. It says noindex, its canonical link is
 // the full page it is cut from, and it carries one visible link back that opens in a new tab.
 // public/sw.js leaves every address under widget/ alone, so none of these files is ever saved by the service worker.
 // Run: node tools/dev/widget-pages.ts   (engine/test/widgets.test.ts fails when the files are not what this writes)
-import { writeFileSync, mkdirSync } from 'node:fs';
+import { writeFileSync, mkdirSync, readFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { civil } from '../../engine/time.ts';
 import { term } from '../../engine/explain.ts';
-import { PLACE, PLACE_LINE, SITE } from './page-copy.ts';
-import { DELHI, COLS, MONTHS, ui, day, dayText, whenText, tithiText, guidePath, isMain } from './year-pages.ts';
+import { PLACE, PLACE_LINE, SITE, guidesBlock } from './page-copy.ts';
+import { DELHI, COLS, MONTHS, W, ui, day, dayText, whenText, tithiText, guidePath, isMain } from './year-pages.ts';
 import { ROWS, EN as EKADASHI_EN, type EkadashiRow } from './ekadashi-pages.ts';
 
 export type Out = { path: string; text: string };
@@ -221,9 +222,94 @@ function panchangFiles(): Out[] {
   ];
 }
 
+// ---------------------------------------------------------------- 3c: the page that hands out the code ------------------
+export const WIDGETS_PATH = '/widgets/';
+export const WIDGETS_H1 = 'ShubhDate widgets for temple and community sites';
+export const WIDGETS_LEAD = 'Free to use. Copy the code into your page; the widget runs on our site and stores nothing.';
+/** The title of the app's home page (app/index.html), as the link text for it. */
+const HOME_TITLE = readFileSync(new URL('../../app/index.html', import.meta.url), 'utf8').match(/<title>(.*?)<\/title>/)![1];
+
+/** The code a site copies: an <iframe> with a title and loading="lazy" (no sandbox or allow attribute), then one plain
+ *  line with a link to our full page. `linkText` is already HTML. */
+const embedCode = (dir: string, title: string, height: number, full: string, linkText: string): string =>
+  `<iframe src="${SITE}${dir.slice('public'.length)}/" title="${title}" width="320" height="${height}" loading="lazy" style="border:0;max-width:100%"></iframe>\n<p><a href="${full}">${linkText}</a></p>`;
+export const EKADASHI_CODE = embedCode(EKADASHI_DIR, `${EKADASHI_NAME}, ${PLACE.en}`, 420, EKADASHI_PAGE, esc(EKADASHI_EN.title));
+export const PANCHANG_CODE = embedCode(PANCHANG_DIR, `${PANCHANG_NAME}, ${PLACE.en}`, 290, PANCHANG_PAGE, HOME_TITLE);
+
+function widgetsPage(): Out {
+  const url = `${SITE}${WIDGETS_PATH}`;
+  const block = (name: string, code: string, href: string, text: string) => `  <h2>${name}</h2>
+  <pre><code>${esc(code)}</code></pre>
+  <p class="note"><a href="${href}">${text}</a></p>`;
+  const html = `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>${WIDGETS_H1}</title>
+  <meta name="description" content="${WIDGETS_LEAD}">
+  <link rel="canonical" href="${url}">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="ShubhDate">
+  <meta property="og:url" content="${url}">
+  <meta property="og:title" content="${WIDGETS_H1}">
+  <meta property="og:description" content="${WIDGETS_LEAD}">
+  <meta property="og:image" content="${SITE}/icons/icon-512.png">
+  <meta name="twitter:card" content="summary">
+  <meta name="theme-color" content="#F7F0E3">
+  <link rel="icon" href="../icons/icon-192.png" type="image/png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600&family=DM+Sans:wght@400;500;600&display=swap">
+  <style>
+    :root { --bg-0: #F7F0E3; --bg-1: #FFFDF8; --gold: #BC8B2C; --gold-dark: #946916; --maroon: #7E2D3D; --text: #251C30; --muted: rgba(37,28,48,0.72); --border: #DCCFB4; --line: #E8DCC4; }
+    * { box-sizing: border-box; }
+    html { background: var(--bg-0); color: var(--text); font-family: 'DM Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+    body { margin: 0; background: radial-gradient(1200px 600px at 50% -10%, #FDF8EE 0%, #F7F0E3 60%); min-height: 100vh; }
+    main { max-width: 760px; margin: 0 auto; padding: 24px 22px 56px; }
+    .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--text); margin-bottom: 26px; }
+    .brand img { width: 32px; height: 32px; border-radius: 8px; }
+    .brand span { font-family: 'Cormorant Garamond', Georgia, serif; font-size: 24px; }
+    h1, h2 { font-family: 'Cormorant Garamond', Georgia, serif; font-weight: 500; }
+    h1 { font-size: clamp(32px, 6vw, 46px); line-height: 1.15; margin: 0 0 8px; }
+    .lead { font-size: 17px; line-height: 1.6; margin: 0 0 22px; }
+    h2 { font-size: 26px; margin: 38px 0 10px; color: var(--maroon); }
+    p { font-size: 15.5px; line-height: 1.65; }
+    pre { background: var(--bg-1); border: 1px solid var(--border); border-radius: 16px; padding: 14px 18px; margin: 12px 0; overflow-x: auto; font-size: 13.5px; line-height: 1.55; white-space: pre-wrap; word-break: break-word; }
+    code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .note { color: var(--muted); font-size: 14px; margin: 6px 0 0; }
+    footer { margin-top: 44px; color: var(--muted); font-size: 13.5px; line-height: 1.6; }
+    a { color: var(--gold-dark); }
+  </style>
+</head>
+<body>
+<main>
+  <a class="brand" href="../"><img src="../icons/mark-84.png" alt="" width="32" height="32"><span>ShubhDate</span></a>
+
+  <h1>${WIDGETS_H1}</h1>
+  <p class="lead">${WIDGETS_LEAD}</p>
+  <p>${PLACE_LINE.en}</p>
+
+${block(EKADASHI_NAME, EKADASHI_CODE, `..${guidePath('ekadashi', 'en')}`, esc(EKADASHI_EN.title))}
+
+${block(PANCHANG_NAME, PANCHANG_CODE, '../', HOME_TITLE)}
+
+${guidesBlock('en', 'widgets', '../')}
+
+  <footer>
+    ${W.en.foot}<br>
+    <a href="../">${W.en.open}</a> · <a href="../privacy.html">Privacy</a> · <a href="../refunds.html">Refunds</a>
+  </footer>
+</main>
+</body>
+</html>
+`;
+  return { path: `public${WIDGETS_PATH}index.html`, text: html };
+}
+
 // ---------------------------------------------------------------- all files ----------------------------------------------
 export function build(): Out[] {
-  return [...ekadashiFiles(), ...panchangFiles()];
+  return [...ekadashiFiles(), ...panchangFiles(), widgetsPage()];
 }
 
 if (isMain('widget-pages.ts')) {

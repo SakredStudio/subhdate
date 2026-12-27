@@ -2,10 +2,10 @@
 // meant to sit inside another site's <iframe>, with its own script and data file. These tests read the committed
 // files and run the scripts and the service worker exactly as shipped.
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
 import * as W from '../../tools/dev/widget-pages.ts';
 import * as EKA from '../../tools/dev/ekadashi-pages.ts';
-import { PLACE, PLACE_LINE, SITE } from '../../tools/dev/page-copy.ts';
+import { PLACE, PLACE_LINE, SITE, guidesBlock } from '../../tools/dev/page-copy.ts';
 import { COLS, DELHI, guidePath } from '../../tools/dev/year-pages.ts';
 import { panchang } from '../panchanga.ts';
 import UI from '../../i18n/ui.json' with { type: 'json' };
@@ -232,6 +232,67 @@ describe('G2-3b: "Today\'s panchang"', () => {
   });
 
   it('it follows the rules for an embedded page', () => expectEmbeddedPage(dir, W.PANCHANG_PAGE));
+});
+
+describe('G2-3c: the page that hands out the code, public/widgets/', () => {
+  const html = read('public/widgets/index.html');
+  const body = html.slice(html.indexOf('<body>'));
+  const codes = [...body.matchAll(/<pre><code>([\s\S]*?)<\/code><\/pre>/g)].map(m => unesc(m[1]));
+
+  it('a normal page: English, its own canonical address, indexed, in sitemap.xml once', () => {
+    expect(html).toContain('<html lang="en">');
+    expect(html.match(/<link rel="canonical" href="(.*?)">/g)).toEqual([`<link rel="canonical" href="${SITE}/widgets/">`]);
+    expect(html).not.toMatch(/noindex/);
+    expect(read('public/sitemap.xml').split(`<loc>${SITE}/widgets/</loc>`).length - 1).toBe(1);
+    expect(html).not.toMatch(/<script\b/); // nothing to run: the code is plain text to copy
+    expect(html).not.toMatch(/<(form|input|textarea|select|button)\b/i);
+  });
+
+  it('the heading and the sentence under it are the given words', () => {
+    expect(body).toContain('<h1>ShubhDate widgets for temple and community sites</h1>');
+    expect(body).toContain('<p class="lead">Free to use. Copy the code into your page; the widget runs on our site and stores nothing.</p>');
+    expect(titleOf(html)).toBe(W.WIDGETS_H1);
+    expect(html).toContain(`<meta name="description" content="${W.WIDGETS_LEAD}">`);
+    expect(body).toContain(`<p>${PLACE_LINE.en}</p>`); // both widgets are for New Delhi; the page says so in the 2027 pages' own line
+  });
+
+  it('the code for each widget, as shown: an iframe with a title and loading="lazy" on a widget that exists, then one line with a link to our full page', () => {
+    expect(codes).toEqual([W.EKADASHI_CODE, W.PANCHANG_CODE]);
+    const want = [[W.EKADASHI_DIR, W.EKADASHI_PAGE, W.EKADASHI_NAME], [W.PANCHANG_DIR, W.PANCHANG_PAGE, W.PANCHANG_NAME]];
+    codes.forEach((code, i) => {
+      const [dir, full, name] = want[i];
+      const lines = code.split('\n');
+      expect(lines.length, name).toBe(2);
+      const frame = lines[0].match(/^<iframe ([^>]*)><\/iframe>$/)![1];
+      const attrs = Object.fromEntries([...frame.matchAll(/([a-z-]+)="([^"]*)"/g)].map(m => [m[1], m[2]]));
+      expect(Object.keys(attrs), name).toEqual(['src', 'title', 'width', 'height', 'loading', 'style']); // no sandbox, no allow
+      expect(attrs.src, name).toBe(`${SITE}${dir.slice('public'.length)}/`);
+      expect(existsSync(new URL(`${dir}/index.html`, root)), name).toBe(true); // GitHub Pages serves a folder's index.html at the folder address
+      expect(attrs.title, name).toBe(`${name}, ${PLACE.en}`);
+      expect(attrs.loading, name).toBe('lazy');
+      expect(Number(attrs.width), name).toBe(320);
+      expect(Number(attrs.height), name).toBeGreaterThanOrEqual(200);
+      const link = lines[1].match(/^<p><a href="([^"]*)">(.*?)<\/a><\/p>$/)!;
+      expect(link[1], name).toBe(full);
+      // the link text is the full page's own title
+      const fullFile = full === `${SITE}/` ? 'app/index.html' : `public${full.slice(SITE.length)}index.html`;
+      expect(link[2], name).toBe(read(fullFile).match(/<title>(.*?)<\/title>/)![1]);
+      expect(body, name).toContain(`<h2>${name}</h2>`);
+    });
+  });
+
+  it('a link to each full page, the guides block and the usual footer', () => {
+    expect(body).toContain(`<p class="note"><a href="../ekadashi-2027/">${read('public/ekadashi-2027/index.html').match(/<title>(.*?)<\/title>/)![1]}</a></p>`);
+    expect(body).toContain(`<p class="note"><a href="../">${read('app/index.html').match(/<title>(.*?)<\/title>/)![1]}</a></p>`);
+    expect(body).toContain(`${guidesBlock('en', 'widgets', '../')}\n\n  <footer>`);
+    expect(body).toContain('ShubhDate by Sakred Studio (17899181 CANADA INC.), Toronto.');
+    for (const href of [...body.matchAll(/<a\b[^>]*href="(\.\.\/[^"#?]*)"/g)].map(m => m[1])) {
+      const p = href.slice(3);
+      const file = p === '' ? 'app/index.html' : p.endsWith('/') ? `public/${p}index.html` : `public/${p}`;
+      expect(existsSync(new URL(file, root)), href).toBe(true);
+    }
+    expect(html).not.toMatch(/[$₹€£]|\bCAD\b|\bINR\b|\bRs\b/); // no price
+  });
 });
 
 // The whole of public/sw.js, run against a fake cache and network (as engine/test/sw-shell.test.ts does).
