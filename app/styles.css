@@ -298,3 +298,7 @@ ul.reasons li.avoid::marker { color: var(--avoid); }
 .rail-card.graha-promo { align-items: flex-start; }
 .rail-card.graha-promo img { width: 56px; height: 56px; }
 .rail-card.graha-promo b { font-size: 18px; }
+
+/* Festivals page: the "View more" button under a short list */
+.fest-more { display: block; margin: 12px auto 0; }
+#view > .fest-more { margin-bottom: 14px; }

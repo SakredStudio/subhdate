@@ -1,5 +1,6 @@
 // ShubhDate app shell: hash router, settings, screens. Vanilla ES modules; engine runs in a Web Worker.
 import UI from '../i18n/ui.json' with { type: 'json' };
+import { nearest, moreBlock, wireMore } from './festival-list.ts';
 import { CITIES, searchCities, cityAtPosition, snapToListedCity, normTz, type City } from './cities.ts';
 import { call, dayCached, abandonPending } from './engine-client.ts';
 import { db, type SavedItem } from './db.ts';
@@ -430,17 +431,25 @@ async function renderFestivals() {
   view.innerHTML = `<h1>${t('fest.title')}</h1><p class="muted small">${t('fest.sub')} · ${esc(S.city.name)}</p><div class="skeleton"></div><div class="skeleton"></div>`;
   const from = addIso(todayIso(), -3); const to = addIso(from, 200);
   let list: any[]; try { list = await festivalsFor(from, to); if (isStale(seq)) return; } catch (e: any) { if (isStale(seq)) return; view.innerHTML += `<div class="card">Error ${esc(e.message)}</div>`; return; }
-  const main = list.filter(f => !VRATS.includes(f.id)); const ek = list.filter(f => f.id === 'ekadashi'); const pu = list.filter(f => f.id === 'purnima');
-  view.innerHTML = `<h1>${t('fest.title')}</h1><p class="muted small">${t('fest.sub')} · ${esc(S.city.name)}</p>
-  ${main.map(f => `<div class="card"><div class="row" style="border:0"><span class="k"><b style="color:var(--gold-light)">${esc(fmtDate(f.date))}</b></span><span class="v small muted">${esc(f.deity ?? '')}</span></div><h2>${esc(f.name)}</h2><p class="small muted">${esc(f.tithiLabel ?? '')}${f.instant ? ' · ' + fmtTimeD(f.instant, f.date) : ''}</p>
+  const today = todayIso();
+  const main = nearest(list.filter(f => !VRATS.includes(f.id)), today); const ek = nearest(list.filter(f => f.id === 'ekadashi'), today); const pu = nearest(list.filter(f => f.id === 'purnima'), today);
+  const festCard = (f: any) => `<div class="card"><div class="row" style="border:0"><span class="k"><b style="color:var(--gold-light)">${esc(fmtDate(f.date))}</b></span><span class="v small muted">${esc(f.deity ?? '')}</span></div><h2>${esc(f.name)}</h2><p class="small muted">${esc(f.tithiLabel ?? '')}${f.instant ? ' · ' + fmtTimeD(f.instant, f.date) : ''}</p>
     ${f.window ? `<div class="row"><span class="k">${t('fest.window')} (${esc(f.window.label)})</span><span class="v">${fmtTimeD(f.window.start, f.date)}–${fmtTimeD(f.window.end, f.date)}</span></div>` : ''}
     ${f.moonrise ? `<div class="row"><span class="k">${t('fest.moonrise')}</span><span class="v"><b>${fmtTime(f.moonrise)}</b></span></div>` : ''}
     ${f.bhadraNote ? `<p class="small">${t('fest.bhadra', { time: fmtTimeD(f.bhadraNote.until, f.date) })}</p>` : ''}
     ${f.diaspora ? `<p class="small ${f.diaspora.differs ? '' : 'muted'}">${f.diaspora.differs ? '🌏 ' + t('fest.differs', { date: fmtDate(f.diaspora.delhiDate) }) : t('fest.same')}</p>` : ''}
     ${f.noteText ? `<p class="small muted">${esc(f.noteText)}</p>` : ''}
-    <p class="small dim">${esc(humanSource(f.source))}</p></div>`).join('')}
-  <details class="card"><summary class="label">Ekadashi (Smarta) · ${ek.length}</summary>${ek.map(f => `<div class="row"><span class="k">${esc(fmtDate(f.date))}</span><span class="v small">${esc(f.tithiLabel)}</span></div>`).join('')}</details>
-  <details class="card" id="purnima"><summary class="label">${esc(pu[0]?.name ?? 'Purnima')} · ${pu.length}</summary><p class="small muted">${t('fest.purnimaNote')}</p>${pu.map(f => `<div class="row"><span class="k">${esc(fmtDate(f.date))}</span><span class="v small">${esc(f.tithiLabel)}${f.moonrise ? ` · ${t('fest.moonrise')} ${fmtTime(f.moonrise)}` : ''}</span></div><p class="small muted">${purnimaTimes(f)}</p>`).join('')}</details>`;
+    <p class="small dim">${esc(humanSource(f.source))}</p></div>`;
+  const ekRow = (f: any) => `<div class="row"><span class="k">${esc(fmtDate(f.date))}</span><span class="v small">${esc(f.tithiLabel)}</span></div>`;
+  const puRow = (f: any) => `<div class="row"><span class="k">${esc(fmtDate(f.date))}</span><span class="v small">${esc(f.tithiLabel)}${f.moonrise ? ` · ${t('fest.moonrise')} ${fmtTime(f.moonrise)}` : ''}</span></div><p class="small muted">${purnimaTimes(f)}</p>`;
+  const more = (id: string, rest: any[], row: (f: any) => string) => moreBlock(id, rest.map(row).join(''), rest.length, esc(t('fest.more', { n: rest.length })), esc(t('fest.less')));
+  const puName = [...pu.shown, ...pu.rest][0]?.name ?? 'Purnima';
+  view.innerHTML = `<h1>${t('fest.title')}</h1><p class="muted small">${t('fest.sub')} · ${esc(S.city.name)}</p>
+  ${main.shown.map(festCard).join('')}
+  ${more('fest-more-main', main.rest, festCard)}
+  <div class="card" id="ekadashi"><div class="label">Ekadashi (Smarta)</div>${ek.shown.map(ekRow).join('')}${more('fest-more-ek', ek.rest, ekRow)}</div>
+  <div class="card" id="purnima"><div class="label">${esc(puName)}</div><p class="small muted">${t('fest.purnimaNote')}</p>${pu.shown.map(puRow).join('')}${more('fest-more-pu', pu.rest, puRow)}</div>`;
+  wireMore(view);
 }
 
 // ---------- Saved ----------
