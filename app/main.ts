@@ -3,6 +3,7 @@ import UI from '../i18n/ui.json' with { type: 'json' };
 import { CITIES, searchCities, cityAtPosition, snapToListedCity, normTz, type City } from './cities.ts';
 import { call, dayCached, abandonPending } from './engine-client.ts';
 import { db, type SavedItem } from './db.ts';
+import { skyWheel } from './sky-wheel.ts';
 import { aboutHtml, privacyHtml } from './screens/about.ts';
 import { WAITLIST_URL, IS_PLACEHOLDER } from './config.ts';
 import { renderReport } from './screens/report.ts';
@@ -731,7 +732,7 @@ const reportKey = () => lastReq ? `${lastReq.event}|${lastReq.from}|${lastReq.to
 function initDesktopBackdrop() {
   const bg = document.getElementById('desk-bg');
   if (!bg) return;
-  const ring = (cls: string) => `<svg class="desk-mandala ${cls}" viewBox="0 0 120 120" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="0.65"><circle cx="60" cy="60" r="56"/><circle cx="60" cy="60" r="46"/><circle cx="60" cy="60" r="34"/><circle cx="60" cy="60" r="22"/><circle cx="60" cy="60" r="10"/>${Array.from({ length: 12 }, (_, i) => { const a = i * Math.PI / 6; return `<line x1="${60 + 10 * Math.cos(a)}" y1="${60 + 10 * Math.sin(a)}" x2="${60 + 56 * Math.cos(a)}" y2="${60 + 56 * Math.sin(a)}"/><circle cx="${60 + 46 * Math.cos(a)}" cy="${60 + 46 * Math.sin(a)}" r="1.8" fill="currentColor"/>`; }).join('')}${Array.from({ length: 8 }, (_, i) => { const a = i * Math.PI / 4 + Math.PI / 8; const x = 60 + 28 * Math.cos(a), y = 60 + 28 * Math.sin(a); return `<path d="M${x} ${y - 6} L${x + 4} ${y} L${x} ${y + 6} L${x - 4} ${y} Z"/>`; }).join('')}</g></svg>`;
+  const ring = skyWheel;
   bg.innerHTML = ring('left') + ring('right');
 }
 let railKey = '';
