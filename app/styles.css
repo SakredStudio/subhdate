@@ -74,11 +74,14 @@ html:is([lang="hi"], [lang="mr"], [lang="gu"], [lang="ta"], [lang="te"], [lang="
 .tabbar { position: fixed; bottom: 0; left: 0; right: 0; height: var(--tab-h); display: flex; justify-content: space-around; align-items: center; background: var(--bar-bg); backdrop-filter: blur(12px); border-top: 1px solid var(--glass-border); padding-bottom: env(safe-area-inset-bottom); z-index: 5; }
 .tabbar a { display: flex; flex-direction: column; align-items: center; gap: 3px; text-decoration: none; color: var(--text-muted); font-size: 12px; min-width: 56px; }
 .tabbar a.active { color: var(--gold-light); }
-.tab-icon { font-size: 18px; line-height: 1; }
+/* Our own line icons (inline in index.html): they take the tab's colour, so both themes and the open tab just work. */
+.tab-icon { display: block; width: 24px; height: 24px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.tab-icon .s { fill: currentColor; stroke: none; }
+.tabbar a.active .tab-icon .f { fill: currentColor; fill-opacity: .22; }
 /* Seven tabs: on a phone each tab takes an equal share of the width instead of a 56px minimum (7 x 56 overflows 375px). */
 @media (max-width: 480px) {
   .tabbar a { min-width: 0; flex: 1 1 0; font-size: 11px; }
-  .tab-icon { font-size: 17px; }
+  .tab-icon { width: 23px; height: 23px; }
   .tab-label { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }
 .card { background: var(--glass-bg); border: 1px solid var(--glass-border); border-radius: var(--radius); padding: 14px 16px; margin: 12px 0; backdrop-filter: blur(12px); box-shadow: var(--shadow); transition: border-color .2s, box-shadow .2s; }
