@@ -115,6 +115,10 @@ void playAppState().catch(() => null); // keeps the start marker at once, before
 const grahaCard = (medium: string, cls: string) => `<a class="${cls} graha-promo" href="${GRAHA_URL}?utm_source=shubhdate&amp;utm_medium=${medium}" target="_blank" rel="noopener">
   <img src="${BASE}report-lotus.webp" width="72" height="72" alt="">
   <span class="graha-txt"><span class="label">${esc(t('graha.label'))}</span><b>${esc(t('graha.title'))}</b><span class="small muted">${esc(t('graha.body'))}</span><span class="graha-cta">${esc(t('graha.cta'))} ›</span></span></a>`;
+// The demand test "Ask your chart" (28 Dec 2026): one line under the Graha card on Today. The page is in English only, so
+// the line shows in English only. It sits in the Graha slot, so it is never inside the Play app (that site sells by Stripe).
+const ASK_CHART_URL = `${GRAHA_URL}ask-your-chart`;
+const askChartLine = () => S.lang === 'en' ? `<p class="ask-chart small muted">An idea we are testing: would you ask your chart one question? <a href="${ASK_CHART_URL}" target="_blank" rel="noopener">Tell us which one</a></p>` : '';
 // One plain rating card on Today, Play-installed app only, after real use (see nudges.ts). Local counters only.
 const localDay = () => new Intl.DateTimeFormat('en-CA').format(new Date());
 saveNudges(recordOpen(loadNudges(), localDay()));
@@ -129,7 +133,7 @@ async function mountRateCard(host: Element | null) {
 /** Fills a placeholder with the Graha card unless this is the Play app. The slot stays empty until that is known. */
 async function mountGrahaPromo(host: Element | null, medium: string, cls = 'card') {
   if (!host || await isPlayApp()) return;
-  if (host.isConnected) host.innerHTML = grahaCard(medium, cls);
+  if (host.isConnected) host.innerHTML = grahaCard(medium, cls) + (medium === 'today' ? askChartLine() : '');
 }
 const QR_ROWS = [533480831,273556289,391678301,391983709,390935389,274718017,534074751,166144,502993348,309836584,470277195,145716874,443796593,309775922,467674585,170037044,451090044,376913812,424697685,194409486,33246185,488327936,458826623,52103745,301175389,494943837,331111261,153055297,458999935];
 function qrSvg() {
