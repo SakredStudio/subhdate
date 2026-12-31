@@ -240,8 +240,8 @@ function onClockTick() {
 let festCache: { key: string; list: any[] } | null = null;
 // Saved festival lists are keyed on this: raise it whenever engine/festivals.ts or data/festivals.json changes results
 // (f2 = 2026-12-06, a tithi after a same-day new moon belongs to the next month; f3 = 2026-12-24, the festival and Ekadashi day rules;
-// f4 = 2026-12-25, Purnima added).
-const FEST_CACHE_V = 'f4';
+// f4 = 2026-12-25, Purnima added; f5 = 2026-12-30, Raksha Bandhan, Janmashtami, Ganesh Chaturthi, Navratri and Dussehra added).
+const FEST_CACHE_V = 'f5';
 async function festivalsFor(from: string, to: string) {
   const key = `${from}|${to}|${S.city.lat}|${S.city.lon}|${S.region}|${S.lang}`;
   if (festCache?.key === key) return festCache.list;
@@ -325,7 +325,7 @@ async function renderToday() {
     const slot = view.querySelector('#fest-slot');
     const todayFests = fests.filter((f: any) => f.date === date);
     if (isStale(seq) || !slot || !todayFests.length) return;
-    slot.innerHTML = `<div class="card gold"><div class="label">${t('today.festival')}</div>${todayFests.map((f: any) => `<h2>${esc(f.name)}</h2><p class="small muted">${esc(f.tithiLabel ?? '')}${f.window ? ` · ${t('fest.window')} ${fmtTime(f.window.start)}–${fmtTime(f.window.end)}` : ''}${f.moonrise ? ` · ${t('fest.moonrise')} ${fmtTime(f.moonrise)}` : ''}${f.span ? `<br>${purnimaTimes(f)}` : ''}${f.diaspora?.differs ? `<br>${t('fest.differs', { date: fmtDate(f.diaspora.delhiDate) })}` : ''}${f.noteText ? `<br>${esc(f.noteText)}` : ''}</p>`).join('')}</div>`;
+    slot.innerHTML = `<div class="card gold"><div class="label">${t('today.festival')}</div>${todayFests.map((f: any) => `<h2>${esc(f.name)}</h2><p class="small muted">${esc(f.tithiLabel ?? '')}${f.window ? ` · ${t('fest.window')} ${fmtTime(f.window.start)}–${fmtTime(f.window.end)}` : ''}${f.moonrise ? ` · ${t('fest.moonrise')} ${fmtTime(f.moonrise)}` : ''}${f.span ? `<br>${purnimaTimes(f)}` : ''}${vaishnavaDay(f) ? `<br>${vaishnavaDay(f)}` : ''}${f.diaspora?.differs ? `<br>${t('fest.differs', { date: fmtDate(f.diaspora.delhiDate) })}` : ''}${f.noteText ? `<br>${esc(f.noteText)}` : ''}</p>`).join('')}</div>`;
   });
   view.querySelector('#prev')!.addEventListener('click', () => { todayDate = addIso(todayDate, -1); renderToday(); });
   view.querySelector('#next')!.addEventListener('click', () => { todayDate = addIso(todayDate, 1); renderToday(); });
@@ -432,6 +432,8 @@ function downloadIcs(name: string, w: any, d: any, city: string) {
 const VRATS = ['ekadashi', 'purnima'];
 /** Purnima's begin and end, and its sunrise day when that is the day after the fast. */
 const purnimaTimes = (f: any) => `${t('fest.span', { start: fmtMoment(f.span.start), end: fmtMoment(f.span.end) })}${f.sunriseDate ? `<br>${t('fest.alsoSunrise', { date: fmtDate(f.sunriseDate) })}` : ''}`;
+/** Janmashtami: the day after, when many Vaishnava calendars keep that one. */
+const vaishnavaDay = (f: any) => f.id === 'janmashtami' && f.sunriseDate ? t('fest.alsoVaishnava', { date: fmtDate(f.sunriseDate) }) : '';
 const calText = (): CalText => ({ esc, t, monthTitle: (y, mo) => fmtIsoMonth(y, mo, S.lang), fmtDate });
 const calMem = new Map<string, CalMonth>();
 /** One month for the calendar view; kept in memory and between visits like the festival list. */
@@ -463,7 +465,8 @@ async function renderFestivals(sub?: string, monthArg?: string) {
   const festCard = (f: any) => `<div class="card"><div class="row" style="border:0"><span class="k"><b style="color:var(--gold-light)">${esc(fmtDate(f.date))}</b></span><span class="v small muted">${esc(f.deity ?? '')}</span></div><h2>${esc(f.name)}</h2><p class="small muted">${esc(f.tithiLabel ?? '')}${f.instant ? ' · ' + fmtTimeD(f.instant, f.date) : ''}</p>
     ${f.window ? `<div class="row"><span class="k">${t('fest.window')} (${esc(t(`fest.win.${f.window.label}`))})</span><span class="v">${fmtTimeD(f.window.start, f.date)}–${fmtTimeD(f.window.end, f.date)}</span></div>` : ''}
     ${f.moonrise ? `<div class="row"><span class="k">${t('fest.moonrise')}</span><span class="v"><b>${fmtTime(f.moonrise)}</b></span></div>` : ''}
-    ${f.bhadraNote ? `<p class="small">${t('fest.bhadra', { time: fmtTimeD(f.bhadraNote.until, f.date) })}</p>` : ''}
+    ${f.bhadraNote ? `<p class="small">${t(f.id === 'raksha_bandhan' ? 'fest.bhadraRakhi' : 'fest.bhadra', { time: fmtTimeD(f.bhadraNote.until, f.date) })}</p>` : ''}
+    ${vaishnavaDay(f) ? `<p class="small">${vaishnavaDay(f)}</p>` : ''}
     ${f.diaspora ? `<p class="small ${f.diaspora.differs ? '' : 'muted'}">${f.diaspora.differs ? '🌏 ' + t('fest.differs', { date: fmtDate(f.diaspora.delhiDate) }) : t('fest.same')}</p>` : ''}
     ${f.noteText ? `<p class="small muted">${esc(f.noteText)}</p>` : ''}
     <p class="small dim">${esc(t(`fest.how.${f.id}`))}</p></div>`;

@@ -13,7 +13,12 @@ import { YEAR, MONTHS, CITY_Q, ui, freeFaq, guidePath, render, isMain, type Page
 export const TORONTO = { lat: 43.6532, lon: -79.3832, tz: 'America/Toronto', name: 'Toronto' };
 export const PATH = `${guidePath('festivals', 'en')}toronto/`;
 /** Every festival the engine finds in the year for Toronto, the Ekadashi and Purnima lists aside (they have their own pages). */
-export const ROWS: FestivalResult[] = festivals(`${YEAR}-01-01`, `${YEAR}-12-31`, TORONTO, { region: 'north' }).filter(f => f.id !== 'ekadashi' && f.id !== 'purnima');
+const ENGINE: FestivalResult[] = festivals(`${YEAR}-01-01`, `${YEAR}-12-31`, TORONTO, { region: 'north' }).filter(f => f.id !== 'ekadashi' && f.id !== 'purnima');
+/** The festivals whose Toronto date was compared by hand with Drik Panchang: the page says each one was, so no other is listed. */
+export const CHECKED = ['makar_sankranti', 'vasant_panchami', 'maha_shivaratri', 'holika_dahan', 'holi', 'karwa_chauth', 'dhanteras', 'diwali', 'govardhan', 'bhai_dooj', 'devutthani_ekadashi'];
+export const ROWS = ENGINE.filter(f => CHECKED.includes(f.id));
+/** In the app, not on this page yet; the line under the table names them. */
+export const NOT_YET = ENGINE.filter(f => !CHECKED.includes(f.id));
 export const EARLIER = ROWS.filter(f => f.diaspora!.differs);
 
 /** 'Thursday 28 October' */
@@ -39,9 +44,16 @@ export function timeText(f: FestivalResult): string {
 
 const n = ROWS.length;
 const get = (id: string) => ROWS.find(f => f.id === id)!;
-const WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven'];
+const WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen'];
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 export const PLACE_TORONTO = 'Dates and times are for Toronto, on Toronto\'s clock.';
+
+function notYet(): string {
+  const names = NOT_YET.map(f => f.names.en.replace(/ begins$| \(.*\)$/, ''));
+  if (!names.length) return '';
+  const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0];
+  return `${list} ${names.length > 1 ? 'are' : 'is'} in the app, but not in this list yet. `;
+}
 
 function faq(): Faq {
   const diwali = get('diwali'), sankranti = get('makar_sankranti');
@@ -73,7 +85,7 @@ export function build(): Page[] {
     intro: `${n} festival dates for ${YEAR}.`,
     head: ['Date in Toronto', ui('en', 'today.festival'), 'New Delhi'],
     rows: ROWS.map(f => [longDay(f.date).replace(' ', ', '), `${f.names.en}${timeText(f) ? `<br><span class="note">${timeText(f)}</span>` : ''}`, f.diaspora!.differs ? `<b>${shortDay(f.diaspora!.delhiDate).replace(' ', '&nbsp;')}</b>` : 'Same day']),
-    under: 'Navratri, Raksha Bandhan, Janmashtami, Ganesh Chaturthi and Dussehra are not in this list yet. A temple may keep a festival on another day, so check with yours.',
+    under: `${notYet()}A temple may keep a festival on another day, so check with yours.`,
     conv: ['<b>Times:</b> the time under a festival is its puja window. Pradosha is the evening from sunset, Nishita is around midnight, Purvahna is the forenoon, Aparahna is the afternoon, and Punya kaal is the time after the Sun enters Makara.'],
     faq: faq(),
   })];

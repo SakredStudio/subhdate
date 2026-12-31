@@ -1,7 +1,7 @@
 // "Hindu festivals 2027 in Toronto" (tools/dev/toronto-pages.ts).
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { build, ROWS, EARLIER, PATH, TORONTO, clock, timeText } from '../../tools/dev/toronto-pages.ts';
+import { build, ROWS, NOT_YET, EARLIER, PATH, TORONTO, clock, timeText } from '../../tools/dev/toronto-pages.ts';
 import { ROWS as DELHI_ROWS } from '../../tools/dev/festival-pages.ts';
 import { FREE_FAQ, PLACE_LINE, SITE } from '../../tools/dev/page-copy.ts';
 import { festivals, festivalDefs } from '../festivals.ts';
@@ -47,11 +47,11 @@ describe('the Toronto festival page', () => {
     expect(at('maha_shivaratri')).toBe('Nishita 12:03 a.m. to 12:53 a.m. (7 Mar)');
     expect(clock(new Date('2027-01-14T17:00:00Z'))).toBe('12:00 p.m.'); expect(clock(new Date('2027-07-14T04:05:00Z'))).toBe('12:05 a.m.');
   });
-  it('says what is missing, and that list is still right', () => {
-    const line = 'Navratri, Raksha Bandhan, Janmashtami, Ganesh Chaturthi and Dussehra are not in this list yet.';
-    expect(html).toContain(line);
-    // when the engine learns one of these, change the line
-    expect(festivalDefs().map(d => `${d.id} ${d.names.en}`).join(' ')).not.toMatch(/navrat|raksha|janmasht|ganesh|dussehra|dashami/i);
+  it('names the festivals the app has and this page does not, and every other one is in the table', () => {
+    // not compared with Drik Panchang for 2027 yet (CHECKED in toronto-pages.ts, DRIK in festival-pages.ts)
+    expect(NOT_YET.map(f => f.id)).toEqual(['raksha_bandhan', 'janmashtami', 'ganesh_chaturthi', 'navratri', 'dussehra']);
+    expect(html).toContain('Raksha Bandhan, Krishna Janmashtami, Ganesh Chaturthi, Sharad Navratri and Dussehra are in the app, but not in this list yet.');
+    expect([...ROWS, ...NOT_YET].map(f => f.id).sort()).toEqual(festivalDefs().filter(d => !d.recurring).map(d => d.id).sort());
   });
   it('no month-naming line, because the table has no lunar months', () => { expect(html).not.toMatch(/purnimanta/); });
   it('its own address, no language twins, one share button that says Toronto', () => {

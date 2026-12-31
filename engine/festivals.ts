@@ -27,7 +27,8 @@ export interface FestivalResult {
   bhadraNote?: { until: Date } | null;
   /** Purnima: when the tithi begins and ends */
   span?: { start: Date; end: Date };
-  /** Purnima: its sunrise day, when that is a later day than `date` (some families fast then) */
+  /** Purnima and Janmashtami: the tithi's sunrise day, when that is a later day than `date` (some families fast then;
+   *  for Janmashtami it is the day many Vaishnava calendars keep) */
   sunriseDate?: string;
   /** sankranti festivals: the ingress instant */
   instant?: Date;
@@ -41,13 +42,21 @@ const GHATI = 24 * 60000;
 const frac = (p: PanchangDay, f: number) => new Date(p.sunrise.getTime() + f * p.dayLength);
 const holds = (s: Span, t: Date | number) => { const x = +t; return x >= s.start.getTime() && x < s.end.getTime(); };
 /** Milliseconds of the tithi inside [a, b). */
-const overlap = (s: Span, a: number, b: number) => Math.max(0, Math.min(b, s.end.getTime()) - Math.max(a, s.start.getTime()));
+const overlap = (s: { start: Date; end: Date }, a: number, b: number) => Math.max(0, Math.min(b, s.end.getTime()) - Math.max(a, s.start.getTime()));
 
 /** Every occurrence of `tithi` in `days` (consecutive panchang days). A tithi that crosses a sunrise is in two days' lists. */
 function occurrences(days: PanchangDay[], tithi: number): Span[] {
   const out: Span[] = [];
   for (const p of days) for (const s of p.tithi) if (s.num === tithi && !out.some(o => Math.abs(o.start.getTime() - s.start.getTime()) < 86400000)) out.push(s);
   return out;
+}
+
+const SHRAVANA = 22;
+/** Of the days `on`, the one whose daylight part [a, b) (fractions of the day) the tithi covers most; the first when equal; undefined when it misses all. */
+function fullest(days: PanchangDay[], on: number[], s: Span, a: number, b: number): number | undefined {
+  const cover = (i: number) => overlap(s, frac(days[i], a).getTime(), frac(days[i], b).getTime());
+  const best = Math.max(...on.map(cover));
+  return best > 0 ? on.find(i => cover(i) > best - 60000) : undefined;
 }
 
 /**
@@ -98,6 +107,19 @@ function observedDay(days: PanchangDay[], s: Span, rule: string): number {
       const mid = [...on].reverse().find(i => holds(s, frac(days[i], 0.7)));
       return mid ?? on.find(i => holds(s, frac(days[i], 0.6)) || holds(s, frac(days[i], 0.8))) ?? last;
     }
+    case 'pratipada_sunrise': // Navratri: the first sunrise day on which it still runs for a muhurta (1/15 of the daylight), else the day it began
+      return udaya.find(i => s.end.getTime() >= frac(days[i], 1 / 15).getTime()) ?? first;
+    case 'three_muhurta': // Raksha Bandhan: Purnima's sunrise day if it runs for 3 of the day's 15 muhurtas, else the day before (after Bhadra)
+      return through(0.2);
+    case 'madhyahna': return fullest(days, on, s, 0.4, 0.6) ?? first; // Ganesh Chaturthi: the midday it covers most, the first when equal; when it misses both, the first day
+    case 'vijayadashami': {
+      // The afternoon it covers most, the first when equal. The later, sunrise day takes it when Shravana stands at that
+      // sunrise, Dashami runs for 3 muhurtas there, and Shravana missed the first afternoon.
+      const day = fullest(days, on, s, 0.6, 0.8) ?? last;
+      const shravana = (i: number, a: number, b: number) => days[i].nakshatra.some(n => n.num === SHRAVANA && overlap(n, frac(days[i], a).getTime(), frac(days[i], b).getTime()) > 0);
+      const later = last > day && s.end.getTime() >= frac(days[last], 0.2).getTime() && shravana(last, 0, 0.001) && !shravana(day, 0.6, 0.8);
+      return later ? last : day;
+    }
     default: return last;
   }
 }
@@ -114,12 +136,23 @@ function windowFor(p: PanchangDay, def: FestivalDef, tithi: number | null): Fest
     case 'pradosha': return clip(k.pradosha, 'pradosha');
     case 'pradosha_no_bhadra': return clip(k.pradosha, 'pradosha');
     case 'aparahna': return clip({ start: frac(p, 0.6), end: frac(p, 0.8) }, 'aparahna');
+    case 'madhyahna': return clip({ start: frac(p, 0.4), end: frac(p, 0.6) }, 'madhyahna');
     case 'purvahna': return clip({ start: p.sunrise, end: frac(p, 0.5) }, 'purvahna');
     case 'nishita': { const mid = p.sunset.getTime() + p.nightLength / 2; const half = p.nightLength / 30; return { start: new Date(mid - half), end: new Date(mid + half), label: 'nishita' }; }
     case 'moonrise': return p.moonrise ? { start: p.moonrise, end: new Date(p.moonrise.getTime() + 60 * 60000), label: 'moonrise' } : null;
     case 'day': return { start: p.sunrise, end: p.sunset, label: 'day' };
     default: return null;
   }
+}
+
+/** Raksha Bandhan: from sunrise to the end of Pradosha, inside Purnima and after Bhadra (Vishti karana, the first half of
+ *  Purnima). When Bhadra outlasts Pradosha, what is left of Purnima that night. */
+function rakhiTime(p: PanchangDay, s: Span): Pick<FestivalResult, 'window' | 'bhadraNote'> {
+  const until = p.karana.find(k => k.name === 'Vishti' && holds(s, (k.start.getTime() + k.end.getTime()) / 2))?.end;
+  const start = Math.max(p.sunrise.getTime(), s.start.getTime(), until?.getTime() ?? 0);
+  const evening = Math.min(kala(p).pradosha.end.getTime(), s.end.getTime());
+  const end = evening > start ? evening : Math.min(p.nextSunrise.getTime(), s.end.getTime());
+  return { window: { start: new Date(start), end: new Date(end), label: 'rakhi' }, bhadraNote: until && until.getTime() > p.sunrise.getTime() ? { until } : null };
 }
 
 /** Festivals falling between two civil dates (inclusive) at `place`. Ekadashi and Purnima recur; others appear once per lunar year. */
@@ -187,6 +220,11 @@ export function festivals(from: string, to: string, place: Place, opts: { region
           const risen = [...wide].reverse().find(x => holds(s, x.sunrise));
           if (risen && risen.date > p.date) res.sunriseDate = risen.date;
         }
+        if (def.id === 'janmashtami') {
+          const risen = [...wide].reverse().find(x => holds(s, x.sunrise));
+          if (risen && risen.date > p.date) res.sunriseDate = risen.date;
+        }
+        if (def.window === 'rakhi') Object.assign(res, rakhiTime(p, s));
         if (def.window === 'pradosha_no_bhadra' && res.window) {
           const b = dayFlags(p).find(f => f.id === 'bhadra' && f.window && f.window.start < res.window!.end && f.window.end > res.window!.start);
           if (b) { res.bhadraNote = { until: b.window!.end }; if (b.window!.end < res.window.end) res.window.start = new Date(Math.max(res.window.start.getTime(), b.window!.end.getTime())); }

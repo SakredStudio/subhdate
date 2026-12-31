@@ -179,8 +179,8 @@ describe('G1-5: the four 2027 lists in three languages', () => {
   });
 
   it('a date is on a page only when Drik Panchang\'s New Delhi list has it too; the dates that differ are left out', () => {
-    // festivals: all eleven agree (Holi was left out until its rule was fixed on 24 Dec 2026)
-    expect(FEST.LEFT_OUT).toEqual([]);
+    // festivals: all eleven that were read agree; the five added on 30 Dec 2026 wait until their 2027 dates are read there
+    expect(FEST.LEFT_OUT.map(([id, , drik]) => [id, drik])).toEqual(['raksha_bandhan', 'janmashtami', 'ganesh_chaturthi', 'navratri', 'dussehra'].map(id => [id, undefined]));
     expect(FEST.ROWS.length).toBe(11);
     for (const f of FEST.ROWS) expect(FEST.DRIK[f.id], f.id).toBe(f.date);
     const holi = festivalDefs().find(d => d.id === 'holi')!;
