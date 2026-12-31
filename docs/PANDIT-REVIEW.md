@@ -162,11 +162,11 @@ write to Soul (Sakred Studio). Rows are referenced as `file › key` so the fix 
 
 - **Rows:** `engine/data/festivals.json › raksha_bandhan, janmashtami, ganesh_chaturthi, navratri, dussehra`; the rules are in `engine/festivals.ts › observedDay`.
 - **Raksha Bandhan (`three_muhurta`):** Purnima's sunrise day when it runs for 3 muhurtas there, else the day before, after Bhadra (Dharmasindhu). The time shown runs from sunrise or the end of Bhadra to the end of Pradosha, inside Purnima. Some families tie the rakhi by the sunrise tithi whatever its length (2022 and 2023 were kept on both days).
-- **Janmashtami (`nishita`):** the main date is the Smarta one, Ashtami at midnight. When Ashtami stands at the next sunrise, that day is named as the one many Vaishnava calendars keep. Rohini is not used for either; ISKCON's own list can still differ.
+- **Janmashtami (`janmashtami`):** the night with Ashtami at midnight. The next day takes it when Ashtami stands at its sunrise and meets Rohini there, Rohini lasts to that midnight, and the first midnight had no Rohini (25 August 2027). This Rohini part is fitted to published dates, not read in a text. When the main date is the first day and Ashtami stands at the next sunrise, that day is named as the one many Vaishnava calendars keep; ISKCON's own list can still differ.
 - **Ganesh Chaturthi (`madhyahna`):** the midday it covers more, the first when equal or when it misses both. Some southern calendars take the first midday it touches (18 September 2023).
 - **Navratri (`pratipada_sunrise`):** the first sunrise day on which Pratipada runs for at least one muhurta, else the day it began. No Ghatasthapana time is given.
 - **Dussehra (`vijayadashami`):** the afternoon Dashami covers most; the next day when Shravana stands at its sunrise and Dashami runs for 3 muhurtas there. This last part is fitted to published dates, not read in a text.
-- **Question:** Is the Shravana condition for Dussehra judged at sunrise or in the afternoon, and how long must Dashami run on that day? Which day is Ganesh Chaturthi when Chaturthi misses both middays (Toronto, September 2012)?
+- **Question:** For Janmashtami, does the day with Ashtami and Rohini together, and Rohini at midnight, outrank the night with Ashtami alone at midnight? Is the Shravana condition for Dussehra judged at sunrise or in the afternoon, and how long must Dashami run on that day? Which day is Ganesh Chaturthi when Chaturthi misses both middays (Toronto, September 2012)?
 - **What would change:** one case in `observedDay`; the app, the pages and the reminders follow it.
 
 ### Also unverified but outside a single row

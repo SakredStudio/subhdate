@@ -241,7 +241,7 @@ let festCache: { key: string; list: any[] } | null = null;
 // Saved festival lists are keyed on this: raise it whenever engine/festivals.ts or data/festivals.json changes results
 // (f2 = 2026-12-06, a tithi after a same-day new moon belongs to the next month; f3 = 2026-12-24, the festival and Ekadashi day rules;
 // f4 = 2026-12-25, Purnima added; f5 = 2026-12-30, Raksha Bandhan, Janmashtami, Ganesh Chaturthi, Navratri and Dussehra added).
-const FEST_CACHE_V = 'f5';
+const FEST_CACHE_V = 'f6';
 async function festivalsFor(from: string, to: string) {
   const key = `${from}|${to}|${S.city.lat}|${S.city.lon}|${S.region}|${S.lang}`;
   if (festCache?.key === key) return festCache.list;

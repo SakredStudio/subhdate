@@ -31,6 +31,12 @@ describe('the day each rule picks', () => {
     ['raksha_bandhan', '2025-08-08', TORONTO, 'Purnima holds one sunrise only: that day'],
     ['janmashtami', '2028-08-13', DELHI, 'Ashtami at one midnight: that night'],
     ['janmashtami', '2021-08-30', DELHI, 'Ashtami covers both midnights: the later'],
+    ['janmashtami', '2027-08-25', DELHI, 'Ashtami meets Rohini on the next day, and Rohini stands at that midnight: the next day'],
+    ['janmashtami', '2027-08-25', TORONTO, 'the same in Toronto, where Rohini begins before that sunrise'],
+    ['janmashtami', '2016-08-25', DELHI, 'Ashtami and Rohini on the next day: the next day'],
+    ['janmashtami', '2014-08-17', DELHI, 'Rohini at the later midnight, but it begins after Ashtami ends: the first night'],
+    ['janmashtami', '2023-09-06', DELHI, 'Rohini already stands at the first midnight: the first night'],
+    ['janmashtami', '2025-08-15', DELHI, 'Rohini at neither midnight: the night of Ashtami'],
     ['ganesh_chaturthi', '2028-08-23', DELHI, 'Chaturthi covers one midday: that day'],
     ['ganesh_chaturthi', '2023-09-19', DELHI, 'Chaturthi touches two middays: the one it covers more'],
     ['ganesh_chaturthi', '2012-09-18', TORONTO, 'Chaturthi misses both middays: the day it began'],
@@ -97,9 +103,11 @@ describe('Raksha Bandhan: the time is inside Purnima and after Bhadra', () => {
 });
 
 describe('Janmashtami: the Vaishnava day is named when it is the day after', () => {
-  it('New Delhi: 24 and 25 August 2027; one day only in 2028', () => {
+  it('New Delhi: 15 and 16 August 2025; one day only in 2027 and 2028', () => {
     const at = (a: string, b: string) => { const f = run(a, b, DELHI).find(x => x.id === 'janmashtami')!; return [f.date, f.sunriseDate]; };
-    expect(at('2027-08-20', '2027-08-24')).toEqual(['2027-08-24', '2027-08-25']);
+    expect(at('2025-08-10', '2025-08-15')).toEqual(['2025-08-15', '2025-08-16']);
+    expect(at('2027-08-20', '2027-08-25')).toEqual(['2027-08-25', undefined]);
+    expect(at('2027-08-25', '2027-08-26')).toEqual(['2027-08-25', undefined]);
     expect(at('2028-08-10', '2028-08-15')).toEqual(['2028-08-13', undefined]);
   });
 });

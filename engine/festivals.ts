@@ -51,6 +51,7 @@ function occurrences(days: PanchangDay[], tithi: number): Span[] {
   return out;
 }
 
+const ROHINI = 4;
 const SHRAVANA = 22;
 /** Of the days `on`, the one whose daylight part [a, b) (fractions of the day) the tithi covers most; the first when equal; undefined when it misses all. */
 function fullest(days: PanchangDay[], on: number[], s: Span, a: number, b: number): number | undefined {
@@ -102,6 +103,14 @@ function observedDay(days: PanchangDay[], s: Span, rule: string): number {
       const night = (i: number) => { const p = days[i], mid = p.sunset.getTime() + p.nightLength / 2, half = p.nightLength / 30; return overlap(s, mid - half, mid + half); };
       const best = Math.max(...on.map(night));
       return best > 0 ? [...on].reverse().find(i => night(i) > best - 60000)! : last;
+    }
+    case 'janmashtami': {
+      // Smarta: the nishita night, as for Maha Shivaratri. The next, sunrise day takes it when Ashtami meets Rohini there,
+      // Rohini lasts to that midnight, and the first midnight had no Rohini.
+      const day = observedDay(days, s, 'nishita');
+      const rohini = (i: number) => { const p = days[i], mid = p.sunset.getTime() + p.nightLength / 2, half = p.nightLength / 30; return p.nakshatra.find(n => n.num === ROHINI && overlap(n, mid - half, mid + half) > 0); };
+      const later = last > day ? rohini(last) : undefined;
+      return later && later.start < s.end && !rohini(day) ? last : day;
     }
     case 'aparahna': { // mid-afternoon on both days: the later (para-viddha); otherwise the first afternoon it touches
       const mid = [...on].reverse().find(i => holds(s, frac(days[i], 0.7)));
