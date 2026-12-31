@@ -56,7 +56,7 @@ describe('search pages', () => {
       const free = faqLd(html.replace(/\r\n/g, '\n')).find(([q]: string[]) => q === FREE_FAQ[l ?? 'en'][0]);
       if (free) { expect(free[1], p).toBe(FREE_FAQ[l ?? 'en'][1]); n++; }
     }
-    expect(n).toBe(81 + 3 + 3 + 3 + 12); // 81 star pages (the 3 hubs have no FAQ), kundli, vivah, griha, and the twelve 2027 list pages (G1-5)
+    expect(n).toBe(81 + 3 + 3 + 3 + 12 + 1); // 81 star pages (the 3 hubs have no FAQ), kundli, vivah, griha, the twelve 2027 list pages (G1-5) and the Toronto page
   });
 
   it('C2: no bare "Matches Drik Panchang"; 245 is always "test pairs"', () => {
@@ -161,10 +161,10 @@ describe('G1-5: the four 2027 lists in three languages', () => {
   const built = LISTS.flatMap(([, g]) => g.build());
   const file = (id: string, l: L) => `public${guidePath(id, l)}index.html`;
 
-  it('twelve new pages (105 in all); each committed page is exactly what its generator writes from the engine', () => {
+  it('twelve new pages (106 in all, with the Toronto page); each committed page is exactly what its generator writes from the engine', () => {
     expect(built.map(p => p.path).sort()).toEqual(LISTS.flatMap(([id]) => LANGS3.map(l => file(id, l))).sort());
     for (const p of built) expect(read(p.path), p.path).toBe(p.html);
-    expect(ALL.length).toBe(105);
+    expect(ALL.length).toBe(106);
   });
 
   it('the head: canonical is the page\'s own address as GitHub Pages serves it, hreflang en, hi, gu and x-default', () => {
@@ -259,10 +259,10 @@ describe('G1-5: the four 2027 lists in three languages', () => {
     }
   });
 
-  it('sitemap.xml: 109 addresses (G2-3c added /widgets/), each once, the twelve new ones among them, and every address is a file the site serves', () => {
+  it('sitemap.xml: 110 addresses (G2-3c added /widgets/, then the Toronto page), each once, the twelve new ones among them, and every address is a file the site serves', () => {
     const locs = [...read('public/sitemap.xml').matchAll(/<loc>(.*?)<\/loc>/g)].map(m => m[1]);
-    expect(locs.length).toBe(109);
-    expect(new Set(locs).size).toBe(109);
+    expect(locs.length).toBe(110);
+    expect(new Set(locs).size).toBe(110);
     for (const [id] of LISTS) for (const l of LANGS3) expect(locs, `${id} ${l}`).toContain(`${SITE}${guidePath(id, l)}`);
     for (const loc of locs) {
       expect(loc.startsWith(`${SITE}/`), loc).toBe(true);

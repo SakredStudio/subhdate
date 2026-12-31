@@ -73,6 +73,7 @@ export function build(): Page[] {
       guide: 'festivals', share: true, title: c.title, desc: c.desc, h1: c.h1, lead: c.lead, cta: c.cta, hash: '#/festivals', intro: c.intro,
       head: [COLS[l].date, ui(l, 'today.festival'), COLS[l].tithi],
       rows: ROWS.map(f => [dayText(l, f.date), name(l, f), tithiOf(l, f)]),
+      under: l === 'en' ? '<a href="toronto/">Hindu festivals 2027 in Toronto</a>: the same festivals with Toronto\'s own dates and puja times.' : undefined,
       conv: [], faq,
     });
   });

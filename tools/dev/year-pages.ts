@@ -104,12 +104,12 @@ export const DRIK_CHECK: Record<L, string> = {
 };
 /** Which conventions the list uses, in the app's own words: Settings (month naming, sunrise convention) and, where
  *  North Indian month names are shown, the engine's caveat about them (engine/explain.ts renderCaveat). */
-export function conventions(l: L): string[] {
+export function conventions(l: L, check = DRIK_CHECK[l]): string[] {
   const stop = l === 'hi' ? '।' : '.';
   const month = monthSystem(l) === 'purnimanta'
     ? `<b>${ui(l, 'settings.month')}:</b> ${ui(l, 'settings.north')}${stop} ${renderCaveat('purnimanta_month_name', l)}`
     : `<b>${ui(l, 'settings.month')}:</b> ${ui(l, 'settings.west')}${stop}`;
-  return [month, `<b>${ui(l, 'settings.sunrise')}:</b> ${ui(l, 'settings.limb')}${stop}`, DRIK_CHECK[l]];
+  return [month, `<b>${ui(l, 'settings.sunrise')}:</b> ${ui(l, 'settings.limb')}${stop}`, check];
 }
 export const COLS: Record<L, { date: string; tithi: string; begins: string; ends: string }> = {
   en: { date: 'Date (New Delhi)', tithi: 'Tithi', begins: 'Tithi begins', ends: 'Tithi ends' },
@@ -136,6 +136,10 @@ export interface Spec {
   faq: Faq;
   /** show the share button (festival and Ekadashi pages) */
   share?: boolean;
+  /** a page about one city, in one language, under its guide's address (toronto-pages.ts): its own address, the line that
+   *  says whose dates these are, its share message, the link line under the title and its Drik Panchang check.
+   *  Its table has no lunar months, so the month-naming line is left out. */
+  city?: { path: string; place: string; share: string; others: string; check: string };
 }
 
 const FONT: Record<L, string> = { en: '', hi: '&family=Noto+Sans+Devanagari:wght@400;500;600', gu: '&family=Noto+Sans+Gujarati:wght@400;500;600' };
@@ -159,10 +163,10 @@ export function guidePath(id: string, l: L): string {
 
 export function render(l: L, s: Spec): Page {
   const g = GUIDES.find(x => x.id === s.guide)!;
-  const path = g.path[l]; const url = SITE + path; const root = ROOT[l];
+  const path = s.city?.path ?? g.path[l]; const url = SITE + path; const root = s.city ? '../'.repeat(path.split('/').length - 2) : ROOT[l];
   const app = `${root}${l === 'en' ? '' : `?lang=${l}`}${s.hash}`;
-  const others = LANGS.filter(x => x !== l);
-  const scripts = others.map(x => `<a href="${root}${g.path[x].slice(1)}" hreflang="${x}" lang="${x}">${W[x].read(g.text[x])}</a>`).join(' · ');
+  const others = s.city ? [] : LANGS.filter(x => x !== l);
+  const scripts = s.city?.others ?? others.map(x => `<a href="${root}${g.path[x].slice(1)}" hreflang="${x}" lang="${x}">${W[x].read(g.text[x])}</a>`).join(' · ');
   const footLinks = [`<a href="${root}${l === 'en' ? '' : `?lang=${l}`}">${W[l].open}</a>`,
     ...others.map(x => `<a href="${root}${g.path[x].slice(1)}" hreflang="${x}" lang="${x}">${W[x].lang}</a>`),
     `<a href="${root}privacy.html">Privacy</a>`, `<a href="${root}refunds.html">Refunds</a>`].join(' · ');
@@ -178,11 +182,11 @@ export function render(l: L, s: Spec): Page {
   <title>${esc(s.title)}</title>
   <meta name="description" content="${esc(s.desc)}">
   <link rel="canonical" href="${url}">
-  <link rel="alternate" hreflang="en" href="${SITE}${g.path.en}">
+${s.city ? '' : `  <link rel="alternate" hreflang="en" href="${SITE}${g.path.en}">
   <link rel="alternate" hreflang="hi" href="${SITE}${g.path.hi}">
   <link rel="alternate" hreflang="gu" href="${SITE}${g.path.gu}">
   <link rel="alternate" hreflang="x-default" href="${SITE}${g.path.en}">
-  <meta property="og:type" content="website">
+`}  <meta property="og:type" content="website">
   <meta property="og:site_name" content="ShubhDate">
   <meta property="og:url" content="${url}">
   <meta property="og:title" content="${esc(s.title)}">
@@ -234,17 +238,17 @@ ${JSON.stringify(ld, null, 2)}
 </head>
 <body>
 <main>
-  <a class="brand" href="${l === 'en' ? '../' : `../../?lang=${l}`}"><img src="${root}icons/mark-84.png" alt="" width="32" height="32"><span>ShubhDate</span></a>
+  <a class="brand" href="${s.city ? root : l === 'en' ? '../' : `../../?lang=${l}`}"><img src="${root}icons/mark-84.png" alt="" width="32" height="32"><span>ShubhDate</span></a>
 
   <h1>${s.h1}</h1>
   <p class="scripts">${scripts}</p>
   <p class="lead">${s.lead}</p>
   <div class="ctas">
     <a class="btn btn-gold" href="${app}">${s.cta}</a>
-    <a class="btn btn-outline" href="${PLAY}" rel="noopener">${W[l].app}</a>${s.share ? `\n    ${shareButton(l, s.guide)}` : ''}
+    <a class="btn btn-outline" href="${PLAY}" rel="noopener">${W[l].app}</a>${s.share ? `\n    ${shareButton(l, s.guide, s.city)}` : ''}
   </div>
 
-  <p>${s.intro} ${PLACE_LINE[l]}</p>
+  <p>${s.intro} ${s.city?.place ?? PLACE_LINE[l]}</p>
   <div class="card">
     <table>
       <thead><tr>${s.head.map(h => `<th>${h}</th>`).join('')}</tr></thead>
@@ -256,7 +260,7 @@ ${s.rows.map(r => `        <tr>${r.map((c, i) => `<td${i === 0 ? ' class="d"' : 
 
   <h2>${ui(l, 'report.conventions')}</h2>
   <ul>
-${[...conventions(l), ...s.conv].map(x => `    <li>${x}</li>`).join('\n')}
+${[...conventions(l, s.city?.check).slice(s.city ? 1 : 0), ...s.conv].map(x => `    <li>${x}</li>`).join('\n')}
   </ul>
 
   <h2>${W[l].faqH}</h2>

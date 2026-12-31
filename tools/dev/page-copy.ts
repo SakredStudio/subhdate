@@ -69,9 +69,10 @@ const SHARE_TEXT: Record<L, (what: string) => string> = {
   gu: what => `${what}: નવી દિલ્હીની તારીખો. તમારું શહેર ShubhDate પર જુઓ.`,
 };
 export const shareText = (l: L, guide: string): string => SHARE_TEXT[l](GUIDES.find(g => g.id === guide)!.text[l]);
-export function shareButton(l: L, guide: string): string {
-  const url = SITE + GUIDES.find(g => g.id === guide)!.path[l];
-  const text = shareText(l, guide);
+/** `city` is for a page about one city: its own address and message. */
+export function shareButton(l: L, guide: string, city?: { path: string; share: string }): string {
+  const url = SITE + (city?.path ?? GUIDES.find(g => g.id === guide)!.path[l]);
+  const text = city?.share ?? shareText(l, guide);
   return `<a class="btn btn-outline" href="https://wa.me/?text=${encodeURIComponent(`${text} ${url}`)}" target="_blank" rel="noopener" data-share-url="${url}" data-share-text="${text}">${SHARE_LABEL[l]}</a>`;
 }
 export const shareScript = (root: string): string => `<script src="${root}page-share.js?v=1" defer></script>`;
