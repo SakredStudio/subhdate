@@ -89,7 +89,7 @@ export function build(): Page[] {
     const c = C[l];
     const faq: Faq = [c.count, ...(devListed ? [c.dev] : []), cityFaq(l), freeFaq(l)];
     return render(l, {
-      guide: 'ekadashi', title: c.title, desc: c.desc, h1: c.h1, lead: c.lead, cta: c.cta, hash: '#/festivals', intro: c.intro,
+      guide: 'ekadashi', share: true, title: c.title, desc: c.desc, h1: c.h1, lead: c.lead, cta: c.cta, hash: '#/festivals', intro: c.intro,
       head: [COLS[l].date, COLS[l].tithi, COLS[l].begins, COLS[l].ends],
       rows: ROWS.map(r => [r.listed ? dayText(l, r.fast) : '–', tithiText(l, r.amanta, r.paksha, r.name), whenText(l, r.start), whenText(l, r.end)]),
       under: out ? c.under : undefined,

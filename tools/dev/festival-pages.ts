@@ -70,7 +70,7 @@ export function build(): Page[] {
     const c = C[l];
     const faq: Faq = [...ROWS.filter(f => ASK.includes(f.id)).sort((a, b) => ASK.indexOf(a.id) - ASK.indexOf(b.id)).map(c.when), cityFaq(l), freeFaq(l)];
     return render(l, {
-      guide: 'festivals', title: c.title, desc: c.desc, h1: c.h1, lead: c.lead, cta: c.cta, hash: '#/festivals', intro: c.intro,
+      guide: 'festivals', share: true, title: c.title, desc: c.desc, h1: c.h1, lead: c.lead, cta: c.cta, hash: '#/festivals', intro: c.intro,
       head: [COLS[l].date, ui(l, 'today.festival'), COLS[l].tithi],
       rows: ROWS.map(f => [dayText(l, f.date), name(l, f), tithiOf(l, f)]),
       conv: [], faq,

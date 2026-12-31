@@ -8,7 +8,7 @@ import { term, renderCaveat } from '../../engine/explain.ts';
 import { MASA_NAMES } from '../../engine/names.ts';
 import { civil } from '../../engine/time.ts';
 import UI from '../../i18n/ui.json' with { type: 'json' };
-import { FREE_FAQ, PLACE_LINE, SITE, GUIDES, guidesBlock, type L } from './page-copy.ts';
+import { FREE_FAQ, PLACE_LINE, SITE, GUIDES, guidesBlock, shareButton, shareScript, type L } from './page-copy.ts';
 
 export const YEAR = 2027;
 export const LANGS: L[] = ['en', 'hi', 'gu'];
@@ -134,6 +134,8 @@ export interface Spec {
   /** more "Conventions used" items after the shared ones */
   conv: string[];
   faq: Faq;
+  /** show the share button (festival and Ekadashi pages) */
+  share?: boolean;
 }
 
 const FONT: Record<L, string> = { en: '', hi: '&family=Noto+Sans+Devanagari:wght@400;500;600', gu: '&family=Noto+Sans+Gujarati:wght@400;500;600' };
@@ -239,7 +241,7 @@ ${JSON.stringify(ld, null, 2)}
   <p class="lead">${s.lead}</p>
   <div class="ctas">
     <a class="btn btn-gold" href="${app}">${s.cta}</a>
-    <a class="btn btn-outline" href="${PLAY}" rel="noopener">${W[l].app}</a>
+    <a class="btn btn-outline" href="${PLAY}" rel="noopener">${W[l].app}</a>${s.share ? `\n    ${shareButton(l, s.guide)}` : ''}
   </div>
 
   <p>${s.intro} ${PLACE_LINE[l]}</p>
@@ -266,7 +268,7 @@ ${guidesBlock(l, s.guide, root)}
     ${W[l].foot}<br>
     ${footLinks}
   </footer>
-</main>
+</main>${s.share ? `\n${shareScript(root)}` : ''}
 </body>
 </html>
 `;

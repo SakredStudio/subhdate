@@ -5,7 +5,7 @@
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { scoreDay, loadPack } from '../../engine/muhurta.ts';
 import { term } from '../../engine/explain.ts';
-import { FREE_FAQ, PLACE, PLACE_LINE, guidesBlock } from './page-copy.ts';
+import { FREE_FAQ, PLACE, PLACE_LINE, guidesBlock, shareButton, shareScript } from './page-copy.ts';
 
 const YEAR = 2027;
 const DELHI = { lat: 28.6139, lon: 77.209, tz: 'Asia/Kolkata', name: 'New Delhi' };
@@ -314,6 +314,7 @@ ${JSON.stringify(ld, null, 2)}
   <div class="ctas">
     <a class="btn btn-gold" href="${APP(l, `#/muhurta/vivaha/${YEAR}-${String(firstMonth).padStart(2, '0')}`)}">${c.cta}</a>
     <a class="btn btn-outline" href="https://play.google.com/store/apps/details?id=com.sakredstudio.shubhdate" rel="noopener">${c.app}</a>
+    ${shareButton(l, 'vivah')}
   </div>
   <p class="note">${c.ctaNote}</p>
 
@@ -353,6 +354,7 @@ ${guidesBlock(l, 'vivah', ROOT[l])}
     ${c.footLinks}
   </footer>
 </main>
+${shareScript(ROOT[l])}
 </body>
 </html>
 `;
