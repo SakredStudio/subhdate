@@ -466,7 +466,7 @@ async function renderFestivals(sub?: string, monthArg?: string) {
     ${f.bhadraNote ? `<p class="small">${t('fest.bhadra', { time: fmtTimeD(f.bhadraNote.until, f.date) })}</p>` : ''}
     ${f.diaspora ? `<p class="small ${f.diaspora.differs ? '' : 'muted'}">${f.diaspora.differs ? '🌏 ' + t('fest.differs', { date: fmtDate(f.diaspora.delhiDate) }) : t('fest.same')}</p>` : ''}
     ${f.noteText ? `<p class="small muted">${esc(f.noteText)}</p>` : ''}
-    <p class="small dim">${esc(humanSource(f.source))}</p></div>`;
+    <p class="small dim">${esc(t(`fest.how.${f.id}`))}</p></div>`;
   const ekRow = (f: any) => `<div class="row"><span class="k">${esc(fmtDate(f.date))}</span><span class="v small">${esc(f.tithiLabel)}</span></div>`;
   const puRow = (f: any) => `<div class="row"><span class="k">${esc(fmtDate(f.date))}</span><span class="v small">${esc(f.tithiLabel)}${f.moonrise ? ` · ${t('fest.moonrise')} ${fmtTime(f.moonrise)}` : ''}</span></div><p class="small muted">${purnimaTimes(f)}</p>`;
   const more = (id: string, rest: any[], row: (f: any) => string) => moreBlock(id, rest.map(row).join(''), rest.length, esc(t('fest.more', { n: rest.length })), esc(t('fest.less')));
