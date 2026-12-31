@@ -16,12 +16,14 @@ export const ACK_APPS: Record<string, { skus: string[]; origin: string; kind: 'p
   'com.sakredstudio.hearthcamp': { skus: ['hearthcamp_pro'], origin: 'https://hearthcamp.sakredstudio.ca', kind: 'product' },
   'com.sakredstudio.neonkeys': { skus: ['neonkeys_pro'], origin: 'https://neonkeys.sakredstudio.ca', kind: 'product' },
   // Not on Play yet (2026-12-01): listed so purchases are confirmed from the first upload; each still needs Play access.
+  // 2026-12-31: ObraClara, KarigarBook and Paluwagan were renamed ObraSaldo, MakaanHisab and HulogBox before they
+  // went live (24 Dec); the old names were never published. Each line must match skins/<skin>.json in its project.
   'com.sakredstudio.mototurnos': { skus: ['mototurnos_pro'], origin: 'https://mototurnos.sakredstudio.ca', kind: 'product' },
   'com.sakredstudio.narik': { skus: ['narik_pro'], origin: 'https://narik.sakredstudio.ca', kind: 'product' },
-  'com.sakredstudio.obraclara': { skus: ['obraclara_pro'], origin: 'https://obraclara.sakredstudio.ca', kind: 'product' },
-  'com.sakredstudio.karigarbook': { skus: ['karigarbook_pro'], origin: 'https://karigarbook.sakredstudio.ca', kind: 'product' },
+  'com.sakredstudio.obrasaldo': { skus: ['obrasaldo_pro'], origin: 'https://obrasaldo.sakredstudio.ca', kind: 'product' },
+  'com.sakredstudio.makaanhisab': { skus: ['makaanhisab_pro'], origin: 'https://makaanhisab.sakredstudio.ca', kind: 'product' },
   'com.sakredstudio.tandabox': { skus: ['tandabox_pro'], origin: 'https://tandabox.sakredstudio.ca', kind: 'product' },
-  'com.sakredstudio.paluwagan': { skus: ['paluwagan_pro'], origin: 'https://paluwagan.sakredstudio.ca', kind: 'product' },
+  'com.sakredstudio.hulogbox': { skus: ['hulogbox_pro'], origin: 'https://hulogbox.sakredstudio.ca', kind: 'product' },
   'com.sakredstudio.followupbuddy': { skus: ['fub_pro_monthly', 'fub_pro_yearly'], origin: 'https://followup.sakredstudio.ca', kind: 'sub' },
   'com.sakredfire.sidestack': { skus: ['artha_pro_monthly', 'artha_pro_yearly'], origin: 'https://app.sakredfire.ca', kind: 'sub' },
 };

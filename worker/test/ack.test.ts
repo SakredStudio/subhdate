@@ -57,6 +57,18 @@ describe('acknowledging a sibling app purchase', () => {
     expect(new Set(origins).size).toBe(origins.length);
     for (const o of origins) expect(o).toMatch(/^https:\/\/[a-z]+\.sakred(studio|fire)\.ca$/);
   });
+  it('lists the six apps of 24 Dec 2026 under the names they went live with (review of 30 Dec)', async () => {
+    const six = ['tandabox', 'hulogbox', 'obrasaldo', 'makaanhisab', 'mototurnos', 'narik'];
+    for (const id of six) {
+      expect(ACK_APPS[`com.sakredstudio.${id}`]).toEqual({ skus: [`${id}_pro`], origin: `https://${id}.sakredstudio.ca`, kind: 'product' });
+      const d = deps({ purchaseState: 0, consumptionState: 0, acknowledgementState: 0 });
+      const r = await handleAck({ pkg: `com.sakredstudio.${id}`, sku: `${id}_pro`, token: 'x'.repeat(40) }, `https://${id}.sakredstudio.ca`, d);
+      expect(r).toEqual({ status: 200, body: { ok: true } });
+      expect(d.acked).toEqual([`com.sakredstudio.${id}/${id}_pro`]);
+    }
+    // The names these apps had before they were published were never live: nothing may still answer for them.
+    for (const old of ['obraclara', 'karigarbook', 'paluwagan']) expect(Object.keys(ACK_APPS)).not.toContain(`com.sakredstudio.${old}`);
+  });
   it('503 when the Play key is not set', async () => expect((await handleAck(CHANDA, ORIGIN, null)).status).toBe(503));
 });
 
