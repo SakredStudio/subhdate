@@ -20,11 +20,12 @@ import { humanSource, fmtIsoDate, fmtIsoMonth } from './format.ts';
 import { isEntitled, isReportUnlocked as reportUnlockedFor, reportAccess, creditsRemaining, useStore, consumeReport, listMyReports, type MyReport, type ReportAccess } from './entitlement.ts';
 import { refreshIfStale, restorePurchases, restoreSilently, playBillingState, isAndroidWebView, markBought, forgetDevice, openManageSubscriptions, PurchaseError } from './billing.ts';
 import { playAppDetector, chromeTabWithApp, TWA_FLAG, type PlayAppState } from './play-detect.ts';
-import { searchMatchesSettings, searchedPlace, deepMonthSearch } from './muhurta-search.ts';
+import { searchMatchesSettings, searchedPlace, deepMonthSearch, returnsToResults, muhurtaFormStart, type MuhurtaDraft } from './muhurta-search.ts';
 import { loadEntitlement } from './entitlement.ts';
 import { rollToday } from './today-clock.ts';
+import { firstRunTarget, firstRunGo } from './first-run.ts';
 import { pushAvailable, enableReminders, disableReminders, remindersOn, syncReminders, sendTestReminder, chosenTopics, TOPICS, type Topic } from './push.ts';
-import { loadNudges, saveNudges, recordOpen, recordSearch, rateNudgeDue } from './nudges.ts';
+import { loadNudges, saveNudges, recordOpen, recordSearch, rateNudgeDue, iosBannerDue } from './nudges.ts';
 import './report.css';
 const ENGINE_VERSION = '0.1.0';
 const BASE = import.meta.env.BASE_URL;
@@ -270,7 +271,7 @@ async function renderToday() {
   const isDiaspora = S.city.tz !== 'Asia/Kolkata';
   const sank = d.sankalpa;
   const bala = d.personal ? `<div class="card"><div class="label">${t('today.yourBala')}</div>${d.personal.atSunrise.map((a: any, i: number) => `<div class="row"><span class="k">${esc(d.personal.candidates[i].nakshatra)} · ${esc(d.personal.candidates[i].rashi)}</span><span class="v"><span class="pill ${a.tara.good ? 'good' : 'avoid'}">${t('today.tara')} ${a.tara.tara} ${esc(a.tara.name)}</span><span class="pill ${a.chandra.quality === 'good' ? 'good' : a.chandra.quality === 'avoid' ? 'avoid' : 'info'}">${t('today.chandra')} ${a.chandra.house} · ${t('today.' + (a.chandra.quality === 'weak' ? 'weak' : a.chandra.quality === 'good' ? 'good' : 'bad'))}${a.chandra.chandrashtama ? ' · Chandrashtama' : ''}</span></span></div>`).join('')}${d.personal.ambiguous ? `<p class="small muted">${esc(U.en['settings.timeUnknown'])}: ${d.personal.candidates.length} candidates.</p>` : ''}</div>` : '';
-  const showInstallBanner = !isStandalone() && localStorage.getItem(IOS_DISMISS_KEY) !== '1';
+  const showInstallBanner = iosBannerDue({ ios: isIos(), standalone: isStandalone(), dismissed: localStorage.getItem(IOS_DISMISS_KEY) === '1' });
   view.innerHTML = `
   <div class="hero">${heroArt}<h1>${esc(fmtDate(date))}</h1><p class="muted small">${esc(d.vara.label)} · ${esc(S.city.name)}</p>
     <div class="row" style="justify-content:center;gap:8px;border:0"><button class="btn btn-outline btn-small" id="prev">‹ ${t('today.prev')}</button><button class="btn btn-outline btn-small" id="tod">${t('today.todayBtn')}</button><button class="btn btn-outline btn-small" id="next">${t('today.next')} ›</button></div></div>
@@ -339,6 +340,9 @@ async function renderToday() {
 
 // ---------- Muhurta ----------
 let lastResult: any = null; let lastReq: any = null;
+// The event, dates, strictness and birth switch as the person last set them on the form: choosing a city draws the
+// screen again, and the form must come back as they left it (muhurta-search.ts muhurtaFormStart).
+let muhurtaDraft: MuhurtaDraft | null = null;
 /** Results belong to the search that made them: a city, tradition or sunrise change drops them (the form keeps the
  *  event and dates, the user searches again). Review B5 item 3. */
 function dropStaleResults() { if (lastResult && !searchMatchesSettings(lastReq, { city: S.city, region: S.region, sunrise: S.sunrise })) lastResult = null; }
@@ -347,7 +351,7 @@ const EVENT_ICONS: Record<string, string> = { vivaha: '💍', griha_pravesh: '�
 /** #/muhurta/<event>/<YYYY-MM> (from the Vivah / Griha Pravesh Muhurat pages) preselects the event and searches that
  *  month only, night windows included, for the visitor's own city; a month already past searches from today
  *  (deepMonthSearch, review finding 63). */
-async function renderMuhurta(evArg?: string, monthArg?: string) {
+async function renderMuhurta(evArg?: string, monthArg?: string, showResults = false) {
   const seq = navSeq;
   dropStaleResults();
   const packs = await call('packs', { lang: S.lang });
@@ -355,8 +359,8 @@ async function renderMuhurta(evArg?: string, monthArg?: string) {
   const deepEv = evArg && packs.some((p: any) => p.id === evArg) ? evArg : null;
   const deep = deepEv ? deepMonthSearch(monthArg, todayIso()) : null;
   const deepFrom = deep?.from ?? null;
-  const selEv = deepEv ?? lastReq?.event;
-  const from = deepFrom ?? lastReq?.from ?? todayIso(); const to = deep ? deep.to : lastReq?.to ?? addIso(from, 60);
+  const start = muhurtaFormStart({ hash: location.hash, events: packs.map((p: any) => p.id), deepEvent: deepEv, deep, draft: muhurtaDraft, last: lastReq, today: todayIso(), addDays: addIso });
+  const selEv = start.event, from = start.from, to = start.to;
   view.innerHTML = `<h1>${t('muhurta.title')}</h1><p class="muted small">${t('muhurta.sub')}</p>
   <a class="card naam-cta" href="#/milan">💞 ${t('milan.cta')} ›</a>
   <a class="card naam-cta" href="#/naam">👶 ${t('naam.cta')} ›</a>
@@ -365,27 +369,36 @@ async function renderMuhurta(evArg?: string, monthArg?: string) {
     <div class="field"><label>${t('muhurta.event')}</label><select id="ev">${packs.map((p: any) => `<option value="${p.id}" ${selEv === p.id ? 'selected' : ''}>${EVENT_ICONS[p.id] ?? ''} ${esc(p.name)}</option>`).join('')}</select></div>
     <div class="grid2"><div class="field"><label>${t('muhurta.from')}</label><input id="from" type="date" value="${from}"></div><div class="field"><label>${t('muhurta.to')}</label><input id="to" type="date" value="${to}"></div></div>
     <div class="field"><label>${t('muhurta.city')}</label><button class="btn btn-outline" id="pick-city" type="button">${esc(S.city.name)} · ${esc(S.city.region)}</button></div>
-    <div class="field"><label>${t('muhurta.strictness')}</label><select id="strict"><option value="family">${t('muhurta.family')}</option><option value="standard" selected>${t('muhurta.standard')}</option><option value="relaxed">${t('muhurta.relaxed')}</option></select></div>
-    ${S.birth ? `<div class="toggle"><span>${t('muhurta.useBirth')}</span><div class="switch on" id="use-birth"></div></div>` : `<p class="small muted">${t('settings.birth')}: <a href="#/settings">${t('nav.settings')}</a></p>`}
+    <div class="field"><label>${t('muhurta.strictness')}</label><select id="strict"><option value="family" ${start.strictness === 'family' ? 'selected' : ''}>${t('muhurta.family')}</option><option value="standard" ${start.strictness === 'standard' ? 'selected' : ''}>${t('muhurta.standard')}</option><option value="relaxed" ${start.strictness === 'relaxed' ? 'selected' : ''}>${t('muhurta.relaxed')}</option></select></div>
+    ${S.birth ? `<div class="toggle"><span>${t('muhurta.useBirth')}</span><div class="switch ${start.useBirth ? 'on' : ''}" id="use-birth"></div></div>` : `<p class="small muted">${t('settings.birth')}: <a href="#/settings">${t('nav.settings')}</a></p>`}
     <button class="btn btn-gold" id="find">✨ ${t('muhurta.find')}</button>
   </div>
   <div id="results">${lastResult ? '' : ''}</div>`;
   view.querySelector('#pick-city')!.addEventListener('click', () => cityPicker(c => { setCity(c); }));
-  const useBirth = view.querySelector('#use-birth'); useBirth?.addEventListener('click', () => useBirth.classList.toggle('on'));
+  const useBirth = view.querySelector('#use-birth');
+  const val = (id: string) => (view.querySelector(id) as HTMLInputElement | HTMLSelectElement).value;
+  const keepChoices = () => { muhurtaDraft = { hash: location.hash, event: val('#ev'), from: val('#from'), to: val('#to'), strictness: val('#strict'), useBirth: useBirth ? useBirth.classList.contains('on') : true }; };
+  for (const id of ['#ev', '#from', '#to', '#strict']) view.querySelector(id)!.addEventListener('change', keepChoices);
+  useBirth?.addEventListener('click', () => { useBirth.classList.toggle('on'); keepChoices(); });
   const results = view.querySelector('#results')!;
-  const run = async () => {
+  const run = async (show = true) => {
     const req: any = { event: (view.querySelector('#ev') as HTMLSelectElement).value, from: (view.querySelector('#from') as HTMLInputElement).value, to: (view.querySelector('#to') as HTMLInputElement).value, place: place(), region: S.region, monthSystem: S.monthSystem, strictness: (view.querySelector('#strict') as HTMLSelectElement).value, sunrise: S.sunrise, birth: S.birth && useBirth?.classList.contains('on') ? birthReq() : null, maxDays: 12, windowsPerDay: 3 };
     // the month a page linked to, unchanged: search it the way the page lists it (night windows, every day)
     if (deep?.monthOnly && req.event === deepEv && req.from === deep.from && req.to === deep.to) { req.includeNight = true; req.maxDays = deep.maxDays; }
     if (!req.from || !req.to || req.to < req.from) return toast('Check dates');
     if ((new Date(req.to).getTime() - new Date(req.from).getTime()) / 86400000 > 400) return toast('Max 400 days');
     results.innerHTML = `<div class="card"><p class="muted">${t('muhurta.finding')}</p><div class="skeleton"></div><div class="skeleton"></div></div>`;
+    // The button is at the end of a long form and the list is drawn under it, behind the tab bar: bring it into view,
+    // while it loads and again when it is there (as the Naam and Guna Milan screens do).
+    if (show) results.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     try { lastResult = await call('muhurta', { req, lang: S.lang }); lastReq = req; saveNudges(recordSearch(loadNudges())); try { (window as any).sakredPulse?.track('muhurat_search'); } catch { /* counts must never break the app */ } } catch (e: any) { results.innerHTML = `<div class="card">Error: ${esc(e.message)}</div>`; return; }
     renderResults(results);
+    if (show) results.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
-  view.querySelector('#find')!.addEventListener('click', run);
-  if (deepFrom) run();
-  else if (lastResult) renderResults(results);
+  view.querySelector('#find')!.addEventListener('click', () => { void run(); });
+  if (deepFrom) void run();
+  // back from a day or the report ("Back to results"): land on the list, not on the top of the form
+  else if (lastResult) { renderResults(results); if (showResults) results.scrollIntoView({ block: 'start' }); }
 }
 function renderResults(root: Element) {
   const r = lastResult;
@@ -498,6 +511,7 @@ function openMyReport(r: MyReport) {
   if (r.kind === 'milan') { if (openSavedMilan(r.req)) location.hash = '#/milan'; return; }
   if (!validReq(r.req)) return;
   lastReq = r.req; lastResult = null; // the results list belonged to another search
+  muhurtaDraft = null; // and so did the choices kept from the form
   location.hash = '#/report';
 }
 async function renderSaved() {
@@ -629,14 +643,20 @@ async function renderSettings() {
 
 // ---------- Onboarding (first run: language + city) ----------
 function renderWelcome() {
-  // A visitor who arrived on a feature's link (e.g. /kundli-matching/ → #/milan) goes there after this screen, not to Today.
-  const deep = (location.hash.match(/^#\/(milan|naam|muhurta|festivals|shagun)(?:$|\/)/) ?? [])[1];
+  // A visitor who arrived on a feature's link (e.g. /kundli-matching/ → #/milan) goes there after this screen, not to
+  // Today, and the button says so (first-run.ts).
+  const deep = firstRunTarget(location.hash);
+  const go = firstRunGo(deep);
   const langs = U.languages as { code: Lang; native: string; en: string; beta?: boolean }[];
-  view.innerHTML = `<div class="hero">${heroArt}<h1 style="font-weight:300;font-size:32px">ShubhDate</h1><p class="muted small">${t('settings.language')}</p></div>
+  // The city (already guessed from the phone's time zone) and the button that starts the app come first: on a phone
+  // the nine languages fill more than a screen, and under them the button was out of sight. Language, already set
+  // from the phone's own, and tradition follow for those who want to change them.
+  view.innerHTML = `<div class="hero first-run">${heroArt}<h1 style="font-weight:300;font-size:32px">ShubhDate</h1></div>
+  <div class="card"><div class="label">${t('settings.city')}</div><button class="btn btn-outline" id="w-city">${esc(S.city.name)} · ${esc(S.city.region)}</button></div>
+  <button class="btn btn-gold" id="w-go">${go.icon} ${t(go.key)}</button>
+  <div class="label mt" style="margin-bottom:8px">${t('settings.language')}</div>
   <div class="lang-grid">${langs.map(l => `<div class="lang-cell ${S.lang === l.code ? 'selected' : ''}" data-lang="${l.code}"><div class="native">${esc(l.native)}</div><div class="en">${esc(l.en)}${l.beta ? ` <span class="beta">beta</span>` : ''}</div></div>`).join('')}</div>
-  <div class="card mt"><div class="label">${t('settings.city')}</div><button class="btn btn-outline" id="w-city">${esc(S.city.name)} · ${esc(S.city.region)}</button></div>
-  <div class="card"><div class="field"><label>${t('settings.region')}</label><select id="w-region">${(['north', 'west', 'south', 'east', 'diaspora'] as const).map(r => `<option value="${r}" ${S.region === r ? 'selected' : ''}>${t('settings.' + r)}</option>`).join('')}</select></div></div>
-  <button class="btn btn-gold" id="w-go">${deep === 'milan' ? `💞 ${t('milan.title')}` : `✨ ${t('nav.today')}`}</button>
+  <div class="card mt"><div class="field"><label>${t('settings.region')}</label><select id="w-region">${(['north', 'west', 'south', 'east', 'diaspora'] as const).map(r => `<option value="${r}" ${S.region === r ? 'selected' : ''}>${t('settings.' + r)}</option>`).join('')}</select></div></div>
   <p class="small dim center mt">No ads · no account · birth data stays on this phone</p>`;
   view.querySelectorAll('[data-lang]').forEach(el => el.addEventListener('click', () => { S.lang = (el as HTMLElement).dataset.lang as Lang; saveSettings(); updateChrome(); renderWelcome(); }));
   view.querySelector('#w-city')!.addEventListener('click', () => cityPicker(c => { S.city = c; saveSettings(); updateChrome(); renderWelcome(); }));
@@ -885,6 +905,7 @@ function route() {
   abandonPending();
   const hash = location.hash || '#/today';
   const [, path, arg, ...rest] = hash.split('/');
+  const cameFrom = document.body.dataset.route;
   document.querySelectorAll('.tabbar a').forEach(a => a.classList.toggle('active', (a as HTMLElement).dataset.tab === path));
   document.getElementById('tabbar')!.style.display = S.onboarded ? '' : 'none';
   document.body.dataset.onboard = S.onboarded ? '1' : '0';
@@ -894,7 +915,7 @@ function route() {
   updateDesktopRails();
   window.scrollTo(0, 0);
   switch (path) {
-    case 'muhurta': return renderMuhurta(arg, rest[0]);
+    case 'muhurta': return renderMuhurta(arg, rest[0], returnsToResults(cameFrom));
     case 'result': return renderResult(Number(arg));
     case 'naam': return renderNaam(view, { isCurrent: ((q) => () => !isStale(q))(navSeq), t, lang: S.lang, region: S.region, base: BASE, city: S.city, esc, fmtTime, fmtDate, scoreRing, toast, call, pickCity: cityPicker, webShop, payError: showPayError, isUnlocked: isNaamUnlocked, onFirstFullRender: (key, form) => useReportCredit(key, { req: form, label: '', city: form.city.name }) });
     case 'milan': return renderMilan(view, { isCurrent: ((q) => () => !isStale(q))(navSeq), t, lang: S.lang, city: S.city, esc, toast, call, pickCity: cityPicker, base: BASE, fmtDate, webShop, payError: showPayError, isUnlocked: isReportUnlocked, onFirstFullRender: (key, form) => useReportCredit(key, { req: form, label: '', city: form.bride.city.name === form.groom.city.name ? form.bride.city.name : `${form.bride.city.name} · ${form.groom.city.name}` }) });

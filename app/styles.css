@@ -133,6 +133,11 @@ select option { color: #000; }
 }
 @media (display-mode: browser) and (min-width: 1100px) { .hero .hero-art { width: 220px; height: 220px; } }
 @media (prefers-reduced-motion: reduce) { .hero .hero-art, .hero .mandala { animation: none; } }
+/* The ranked days of a muhurta search are scrolled into view (main.ts renderMuhurta): they stop below the top bar,
+   which stays on screen, and above the tab bar. */
+#results { scroll-margin-top: 72px; scroll-margin-bottom: calc(var(--tab-h) + 16px); }
+/* First run on a phone: a smaller picture, so the home city and the button that starts the app fit on the first screen. */
+@media (max-width: 480px) { .hero.first-run .hero-art { width: 140px; height: 140px; } }
 @keyframes spin { to { transform: rotate(360deg); } }
 .tagline { font-family: var(--serif); font-style: italic; font-size: 24px; }
 .banner { background: var(--gold-tint); border: 1px solid var(--glass-border); border-radius: 12px; padding: 10px 12px; font-size: 14px; margin: 12px 0; }
@@ -154,7 +159,14 @@ select option { color: #000; }
 ul.reasons { padding-left: 18px; margin: 6px 0; font-size: 14px; line-height: 1.55; }
 ul.reasons li.keep::marker { color: var(--good); }
 ul.reasons li.avoid::marker { color: var(--avoid); }
-.toast { position: fixed; left: 50%; bottom: calc(var(--tab-h) + 16px); transform: translateX(-50%); background: var(--bg-2); border: 1px solid var(--gold); color: var(--gold-light); padding: 10px 16px; border-radius: 20px; font-size: 14px; z-index: 30; box-shadow: var(--shadow); }
+.toast { position: fixed; left: 50%; bottom: calc(var(--tab-h) + 16px); transform: translateX(-50%); background: var(--bg-2); border: 1px solid var(--gold); color: var(--gold-light); padding: 10px 16px; border-radius: 20px; font-size: 14px; z-index: 2147483600; box-shadow: var(--shadow); }
+/* The shared "Add to Home Screen" note (public/ios-hint.js) places itself 12px above the bottom of the window, on top
+   of everything. That is where the tab bar is, so the note covered Today, Muhurta, Festivals and the other tabs
+   until it was closed. Once the tab bar is shown the note sits just above it; it steps aside while a sheet (the city
+   list, an install guide) is open; and a short message (.toast, above) shows over it. !important because the note
+   sets its own place in its style attribute. */
+body[data-onboard="1"] #sakred-ios-hint { bottom: calc(var(--tab-h) + 12px + env(safe-area-inset-bottom, 0px)) !important; }
+body:has(#sheet-root .sheet) #sakred-ios-hint { display: none !important; }
 .center { text-align: center; }
 .mt { margin-top: 16px; } .mb { margin-bottom: 16px; }
 .beta { font-size: 11px; color: var(--purple); border: 1px solid var(--purple); border-radius: 10px; padding: 1px 6px; vertical-align: middle; }
