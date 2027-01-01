@@ -14,15 +14,16 @@ describe('the Toronto festival page', () => {
   it('is exactly what its generator writes from the engine', () => {
     const [p] = build(); expect(p.path).toBe(`public${PATH}index.html`); expect(html).toBe(p.html);
   });
-  it('the eleven dates, compared by hand with Drik Panchang for Toronto on 30 December 2026', () => {
+  it('the sixteen dates, compared by hand with Drik Panchang for Toronto on 30 and 31 December 2026', () => {
     expect(ROWS.map(f => `${f.id} ${f.date}`)).toEqual(['makar_sankranti 2027-01-14', 'vasant_panchami 2027-02-11', 'maha_shivaratri 2027-03-06', 'holika_dahan 2027-03-21', 'holi 2027-03-22',
+      'raksha_bandhan 2027-08-16', 'janmashtami 2027-08-25', 'ganesh_chaturthi 2027-09-03', 'navratri 2027-09-30', 'dussehra 2027-10-09',
       'karwa_chauth 2027-10-18', 'dhanteras 2027-10-26', 'diwali 2027-10-28', 'govardhan 2027-10-29', 'bhai_dooj 2027-10-30', 'devutthani_ekadashi 2027-11-09']);
   });
-  it('the New Delhi column is the New Delhi page, and six dates are exactly one day earlier', () => {
+  it('the New Delhi column is the New Delhi page, and eight dates are exactly one day earlier', () => {
     for (const f of ROWS) expect(DELHI_ROWS.find(d => d.id === f.id)!.date, f.id).toBe(f.diaspora!.delhiDate);
-    expect(EARLIER.length).toBe(6);
+    expect(EARLIER.length).toBe(8);
     for (const f of EARLIER) expect(Date.parse(f.diaspora!.delhiDate) - Date.parse(f.date), f.id).toBe(86400000);
-    expect(html).toContain('Six of these 11 festivals fall a day earlier');
+    expect(html).toContain('Eight of these 16 festivals fall a day earlier');
   });
   it('the other GTA cities named share the dates, and their times differ by two minutes at most', () => {
     for (const [name, lat, lon] of [['Mississauga', 43.589, -79.6441], ['Brampton', 43.7315, -79.7624], ['Markham', 43.8561, -79.337], ['Vaughan', 43.8361, -79.4983], ['Scarborough', 43.7764, -79.2318]] as const) {
@@ -47,11 +48,10 @@ describe('the Toronto festival page', () => {
     expect(at('maha_shivaratri')).toBe('Nishita 12:03 a.m. to 12:53 a.m. (7 Mar)');
     expect(clock(new Date('2027-01-14T17:00:00Z'))).toBe('12:00 p.m.'); expect(clock(new Date('2027-07-14T04:05:00Z'))).toBe('12:05 a.m.');
   });
-  it('names the festivals the app has and this page does not, and every other one is in the table', () => {
-    // not compared with Drik Panchang for 2027 yet (CHECKED in toronto-pages.ts, DRIK in festival-pages.ts)
-    expect(NOT_YET.map(f => f.id)).toEqual(['raksha_bandhan', 'janmashtami', 'ganesh_chaturthi', 'navratri', 'dussehra']);
-    expect(html).toContain('Raksha Bandhan, Krishna Janmashtami, Ganesh Chaturthi, Sharad Navratri and Dussehra are in the app, but not in this list yet.');
-    expect([...ROWS, ...NOT_YET].map(f => f.id).sort()).toEqual(festivalDefs().filter(d => !d.recurring).map(d => d.id).sort());
+  it('every festival the app has is in the table, and every time label under a festival is explained', () => {
+    expect(NOT_YET).toEqual([]); expect(html).not.toContain('not in this list yet');
+    for (const label of new Set(ROWS.map(f => timeText(f).split(/ \d/)[0]).filter(t => t && t !== 'Moonrise'))) expect(html, label).toContain(`${label} is `);
+    expect(ROWS.map(f => f.id).sort()).toEqual(festivalDefs().filter(d => !d.recurring).map(d => d.id).sort());
   });
   it('no month-naming line, because the table has no lunar months', () => { expect(html).not.toMatch(/purnimanta/); });
   it('its own address, no language twins, one share button that says Toronto', () => {

@@ -1,6 +1,6 @@
 // Builds "Hindu festivals 2027 in Toronto" (English) from the engine: festivals() in engine/festivals.ts for Toronto, beside
-// the New Delhi date of the same festival. On 2026-12-30 the eleven dates were compared by hand with Drik Panchang's page
-// for Toronto and all agreed; its list is not stored here. The page sits under the English festival guide's address.
+// the New Delhi date of the same festival. The dates were compared by hand with Drik Panchang's page for Toronto
+// (eleven on 2026-12-30, the five of August to October on 2026-12-31) and all agreed; its list is not stored here. The page sits under the English festival guide's address.
 // Run: node tools/dev/toronto-pages.ts   (writes public/hindu-festivals-2027/toronto)
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
@@ -15,7 +15,8 @@ export const PATH = `${guidePath('festivals', 'en')}toronto/`;
 /** Every festival the engine finds in the year for Toronto, the Ekadashi and Purnima lists aside (they have their own pages). */
 const ENGINE: FestivalResult[] = festivals(`${YEAR}-01-01`, `${YEAR}-12-31`, TORONTO, { region: 'north' }).filter(f => f.id !== 'ekadashi' && f.id !== 'purnima');
 /** The festivals whose Toronto date was compared by hand with Drik Panchang: the page says each one was, so no other is listed. */
-export const CHECKED = ['makar_sankranti', 'vasant_panchami', 'maha_shivaratri', 'holika_dahan', 'holi', 'karwa_chauth', 'dhanteras', 'diwali', 'govardhan', 'bhai_dooj', 'devutthani_ekadashi'];
+export const CHECKED = ['makar_sankranti', 'vasant_panchami', 'maha_shivaratri', 'holika_dahan', 'holi',
+  'raksha_bandhan', 'janmashtami', 'ganesh_chaturthi', 'navratri', 'dussehra', 'karwa_chauth', 'dhanteras', 'diwali', 'govardhan', 'bhai_dooj', 'devutthani_ekadashi'];
 export const ROWS = ENGINE.filter(f => CHECKED.includes(f.id));
 /** In the app, not on this page yet; the line under the table names them. */
 export const NOT_YET = ENGINE.filter(f => !CHECKED.includes(f.id));
@@ -75,7 +76,7 @@ export function build(): Page[] {
     city: {
       path: PATH, place: PLACE_TORONTO, share: `Hindu festivals ${YEAR}: dates for Toronto. Check your own city on ShubhDate.`,
       others: `<a href="../">Hindu festivals ${YEAR}: dates for New Delhi</a>`,
-      check: '<b>Checked against Drik Panchang:</b> each date was compared by hand with its page for Toronto on 30 December 2026, and all of them agree.',
+      check: '<b>Checked against Drik Panchang:</b> each date was compared by hand with its page for Toronto on 30 and 31 December 2026, and all of them agree.',
     },
     title: `Hindu Festivals ${YEAR} in Toronto: Dates and Puja Times | ShubhDate`,
     desc: `${n} Hindu festival dates for Toronto in ${YEAR}, with puja times. Diwali is ${longDay(get('diwali').date)}. ${cap(WORDS[EARLIER.length])} dates are a day earlier than in New Delhi.`,
@@ -86,7 +87,7 @@ export function build(): Page[] {
     head: ['Date in Toronto', ui('en', 'today.festival'), 'New Delhi'],
     rows: ROWS.map(f => [longDay(f.date).replace(' ', ', '), `${f.names.en}${timeText(f) ? `<br><span class="note">${timeText(f)}</span>` : ''}`, f.diaspora!.differs ? `<b>${shortDay(f.diaspora!.delhiDate).replace(' ', '&nbsp;')}</b>` : 'Same day']),
     under: `${notYet()}A temple may keep a festival on another day, so check with yours.`,
-    conv: ['<b>Times:</b> the time under a festival is its puja window. Pradosha is the evening from sunset, Nishita is around midnight, Purvahna is the forenoon, Aparahna is the afternoon, and Punya kaal is the time after the Sun enters Makara.'],
+    conv: ['<b>Times:</b> the time under a festival is its puja window. Pradosha is the evening from sunset, Nishita is around midnight, Purvahna is the forenoon, Madhyahna is the middle of the day, Aparahna is the afternoon, Punya kaal is the time after the Sun enters Makara, and Rakhi time is the time for tying the rakhi, after Bhadra.'],
     faq: faq(),
   })];
 }

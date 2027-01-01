@@ -1,6 +1,6 @@
 // Builds the three "Hindu festivals 2027" search pages (English, Hindi, Gujarati) from the engine: festivals() in
 // engine/festivals.ts, for New Delhi (IST). A festival is listed only when the engine AND Drik Panchang's 2027 calendar
-// for New Delhi (read 2026-12-25) give the same date. Festival names come from engine/data/festivals.json, tithi and
+// for New Delhi (read 2026-12-25 and 2026-12-31) give the same date. Festival names come from engine/data/festivals.json, tithi and
 // month names from i18n/terms.json. The Ekadashi fasts and the Purnimas have their own pages (ekadashi-pages.ts, purnima-pages.ts).
 // Run: node tools/dev/festival-pages.ts   (writes public/hindu-festivals-2027, public/hi/tyohar-2027, public/gu/tahevar-2027)
 import { writeFileSync, mkdirSync } from 'node:fs';
@@ -10,11 +10,12 @@ import { PLACE, type L } from './page-copy.ts';
 import { YEAR, LANGS, DELHI, COLS, ui, dayText, tithiText, cityFaq, freeFaq, render, isMain, type Page, type Faq } from './year-pages.ts';
 
 // Drik Panchang, calendars/hindu/hinducalendar.html?year=2027 (Devutthana Ekadashi: vrats/ekadashidates.html?year=2027),
-// New Delhi: the date it gives for each festival the engine knows. Raksha Bandhan, Janmashtami, Ganesh Chaturthi, Navratri and
-// Dussehra (in the engine since 2026-12-30) have not been read there for 2027 yet, so they are left out: add each one's date
-// here, and its id to CHECKED in toronto-pages.ts, once it has been read by hand, and run both generators.
+// New Delhi: the date it gives for each festival the engine knows. A festival added to
+// the engine stays off the pages until its date has been read there by hand: then add the date here, and its id to CHECKED in
+// toronto-pages.ts, and run both generators. (Raksha Bandhan, Janmashtami, Ganesh Chaturthi, Navratri, Dussehra: 2026-12-31.)
 export const DRIK: Record<string, string> = {
   makar_sankranti: '2027-01-15', vasant_panchami: '2027-02-11', maha_shivaratri: '2027-03-06', holika_dahan: '2027-03-21', holi: '2027-03-22',
+  raksha_bandhan: '2027-08-17', janmashtami: '2027-08-25', ganesh_chaturthi: '2027-09-04', navratri: '2027-09-30', dussehra: '2027-10-09',
   karwa_chauth: '2027-10-18', dhanteras: '2027-10-27', diwali: '2027-10-29', govardhan: '2027-10-30', bhai_dooj: '2027-10-31', devutthani_ekadashi: '2027-11-10',
 };
 
