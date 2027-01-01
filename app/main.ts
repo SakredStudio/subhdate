@@ -20,7 +20,7 @@ import { humanSource, fmtIsoDate, fmtIsoMonth } from './format.ts';
 import { isEntitled, isReportUnlocked as reportUnlockedFor, reportAccess, creditsRemaining, useStore, consumeReport, listMyReports, type MyReport, type ReportAccess } from './entitlement.ts';
 import { refreshIfStale, restorePurchases, restoreSilently, playBillingState, isAndroidWebView, markBought, forgetDevice, openManageSubscriptions, PurchaseError } from './billing.ts';
 import { playAppDetector, chromeTabWithApp, TWA_FLAG, type PlayAppState } from './play-detect.ts';
-import { searchMatchesSettings, searchedPlace, deepMonthSearch, returnsToResults } from './muhurta-search.ts';
+import { searchMatchesSettings, searchedPlace, deepMonthSearch, returnsToResults, muhurtaFormStart, type MuhurtaDraft } from './muhurta-search.ts';
 import { loadEntitlement } from './entitlement.ts';
 import { rollToday } from './today-clock.ts';
 import { firstRunTarget, firstRunGo } from './first-run.ts';
@@ -340,6 +340,9 @@ async function renderToday() {
 
 // ---------- Muhurta ----------
 let lastResult: any = null; let lastReq: any = null;
+// The event, dates, strictness and birth switch as the person last set them on the form: choosing a city draws the
+// screen again, and the form must come back as they left it (muhurta-search.ts muhurtaFormStart).
+let muhurtaDraft: MuhurtaDraft | null = null;
 /** Results belong to the search that made them: a city, tradition or sunrise change drops them (the form keeps the
  *  event and dates, the user searches again). Review B5 item 3. */
 function dropStaleResults() { if (lastResult && !searchMatchesSettings(lastReq, { city: S.city, region: S.region, sunrise: S.sunrise })) lastResult = null; }
@@ -356,8 +359,8 @@ async function renderMuhurta(evArg?: string, monthArg?: string, showResults = fa
   const deepEv = evArg && packs.some((p: any) => p.id === evArg) ? evArg : null;
   const deep = deepEv ? deepMonthSearch(monthArg, todayIso()) : null;
   const deepFrom = deep?.from ?? null;
-  const selEv = deepEv ?? lastReq?.event;
-  const from = deepFrom ?? lastReq?.from ?? todayIso(); const to = deep ? deep.to : lastReq?.to ?? addIso(from, 60);
+  const start = muhurtaFormStart({ hash: location.hash, events: packs.map((p: any) => p.id), deepEvent: deepEv, deep, draft: muhurtaDraft, last: lastReq, today: todayIso(), addDays: addIso });
+  const selEv = start.event, from = start.from, to = start.to;
   view.innerHTML = `<h1>${t('muhurta.title')}</h1><p class="muted small">${t('muhurta.sub')}</p>
   <a class="card naam-cta" href="#/milan">💞 ${t('milan.cta')} ›</a>
   <a class="card naam-cta" href="#/naam">👶 ${t('naam.cta')} ›</a>
@@ -366,13 +369,17 @@ async function renderMuhurta(evArg?: string, monthArg?: string, showResults = fa
     <div class="field"><label>${t('muhurta.event')}</label><select id="ev">${packs.map((p: any) => `<option value="${p.id}" ${selEv === p.id ? 'selected' : ''}>${EVENT_ICONS[p.id] ?? ''} ${esc(p.name)}</option>`).join('')}</select></div>
     <div class="grid2"><div class="field"><label>${t('muhurta.from')}</label><input id="from" type="date" value="${from}"></div><div class="field"><label>${t('muhurta.to')}</label><input id="to" type="date" value="${to}"></div></div>
     <div class="field"><label>${t('muhurta.city')}</label><button class="btn btn-outline" id="pick-city" type="button">${esc(S.city.name)} · ${esc(S.city.region)}</button></div>
-    <div class="field"><label>${t('muhurta.strictness')}</label><select id="strict"><option value="family">${t('muhurta.family')}</option><option value="standard" selected>${t('muhurta.standard')}</option><option value="relaxed">${t('muhurta.relaxed')}</option></select></div>
-    ${S.birth ? `<div class="toggle"><span>${t('muhurta.useBirth')}</span><div class="switch on" id="use-birth"></div></div>` : `<p class="small muted">${t('settings.birth')}: <a href="#/settings">${t('nav.settings')}</a></p>`}
+    <div class="field"><label>${t('muhurta.strictness')}</label><select id="strict"><option value="family" ${start.strictness === 'family' ? 'selected' : ''}>${t('muhurta.family')}</option><option value="standard" ${start.strictness === 'standard' ? 'selected' : ''}>${t('muhurta.standard')}</option><option value="relaxed" ${start.strictness === 'relaxed' ? 'selected' : ''}>${t('muhurta.relaxed')}</option></select></div>
+    ${S.birth ? `<div class="toggle"><span>${t('muhurta.useBirth')}</span><div class="switch ${start.useBirth ? 'on' : ''}" id="use-birth"></div></div>` : `<p class="small muted">${t('settings.birth')}: <a href="#/settings">${t('nav.settings')}</a></p>`}
     <button class="btn btn-gold" id="find">✨ ${t('muhurta.find')}</button>
   </div>
   <div id="results">${lastResult ? '' : ''}</div>`;
   view.querySelector('#pick-city')!.addEventListener('click', () => cityPicker(c => { setCity(c); }));
-  const useBirth = view.querySelector('#use-birth'); useBirth?.addEventListener('click', () => useBirth.classList.toggle('on'));
+  const useBirth = view.querySelector('#use-birth');
+  const val = (id: string) => (view.querySelector(id) as HTMLInputElement | HTMLSelectElement).value;
+  const keepChoices = () => { muhurtaDraft = { hash: location.hash, event: val('#ev'), from: val('#from'), to: val('#to'), strictness: val('#strict'), useBirth: useBirth ? useBirth.classList.contains('on') : true }; };
+  for (const id of ['#ev', '#from', '#to', '#strict']) view.querySelector(id)!.addEventListener('change', keepChoices);
+  useBirth?.addEventListener('click', () => { useBirth.classList.toggle('on'); keepChoices(); });
   const results = view.querySelector('#results')!;
   const run = async (show = true) => {
     const req: any = { event: (view.querySelector('#ev') as HTMLSelectElement).value, from: (view.querySelector('#from') as HTMLInputElement).value, to: (view.querySelector('#to') as HTMLInputElement).value, place: place(), region: S.region, monthSystem: S.monthSystem, strictness: (view.querySelector('#strict') as HTMLSelectElement).value, sunrise: S.sunrise, birth: S.birth && useBirth?.classList.contains('on') ? birthReq() : null, maxDays: 12, windowsPerDay: 3 };
@@ -504,6 +511,7 @@ function openMyReport(r: MyReport) {
   if (r.kind === 'milan') { if (openSavedMilan(r.req)) location.hash = '#/milan'; return; }
   if (!validReq(r.req)) return;
   lastReq = r.req; lastResult = null; // the results list belonged to another search
+  muhurtaDraft = null; // and so did the choices kept from the form
   location.hash = '#/report';
 }
 async function renderSaved() {

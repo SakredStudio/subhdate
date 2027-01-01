@@ -42,3 +42,25 @@ export function deepMonthSearch(month: string | undefined, today: string): DeepM
 export function returnsToResults(fromRoute: string | null | undefined): boolean {
   return fromRoute === 'result' || fromRoute === 'report';
 }
+
+/** What the person has chosen on the Muhurta form, kept as each choice is made (main.ts). `hash` is the address the
+ *  form was open at, so choices made on the plain screen never replace what a page's month link asks for. */
+export interface MuhurtaDraft { hash: string; event: string; from: string; to: string; strictness: string; useBirth: boolean }
+export interface MuhurtaFormStart { event: string | undefined; from: string; to: string; strictness: string; useBirth: boolean }
+const STRICTNESS = ['family', 'standard', 'relaxed'];
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+/** What the Muhurta form shows when it is drawn. Choosing a city draws the whole screen again; before this, the
+ *  form then came back as the first event, today + 60 days and Standard, and a person who had chosen the event and
+ *  dates first and the city last searched for the wrong thing. Order: the choices kept at this address; else the
+ *  month link's event and month; else the last search; else the defaults. `event` undefined = the first in the list. */
+export function muhurtaFormStart(o: {
+  hash: string; events: string[]; deepEvent: string | null; deep: DeepMonthSearch | null; draft: MuhurtaDraft | null;
+  last: { event?: string; from?: string; to?: string } | null | undefined; today: string; addDays: (iso: string, days: number) => string;
+}): MuhurtaFormStart {
+  const d = o.draft && o.draft.hash === o.hash ? o.draft : null;
+  const day = (s: string | undefined) => (s && ISO_DAY.test(s) ? s : undefined);
+  const event = (d && o.events.includes(d.event) ? d.event : undefined) ?? o.deepEvent ?? o.last?.event;
+  const from = day(d?.from) ?? o.deep?.from ?? o.last?.from ?? o.today;
+  const to = day(d?.to) ?? (o.deep ? o.deep.to : o.last?.to ?? o.addDays(from, 60));
+  return { event, from, to, strictness: d && STRICTNESS.includes(d.strictness) ? d.strictness : 'standard', useBirth: d ? d.useBirth : true };
+}

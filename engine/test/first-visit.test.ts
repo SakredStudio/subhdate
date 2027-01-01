@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import UI from '../../i18n/ui.json' with { type: 'json' };
 import { firstRunTarget, firstRunGo } from '../../app/first-run.ts';
 import { iosBannerDue } from '../../app/nudges.ts';
-import { returnsToResults } from '../../app/muhurta-search.ts';
+import { returnsToResults, muhurtaFormStart, deepMonthSearch, type MuhurtaDraft } from '../../app/muhurta-search.ts';
 
 const read = (p: string) => fs.readFileSync(new URL(p, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const main = read('../../app/main.ts');
@@ -168,5 +168,52 @@ describe('Find a muhurta: the ranked days come into view', () => {
     const m = /#results \{ scroll-margin-top: (\d+)px; scroll-margin-bottom: calc\(var\(--tab-h\) \+ \d+px\); \}/.exec(css);
     expect(m, '#results scroll margins in app/styles.css').not.toBeNull();
     expect(Number(m![1])).toBeGreaterThanOrEqual(64);
+  });
+});
+
+describe('Find a muhurta: changing the city keeps what was already chosen', () => {
+  // Choosing a city draws the screen again (main.ts setCity calls route). The form used to come back as Wedding,
+  // today + 60 days, Standard: a person who had picked "Griha Pravesh" and their dates, then their own city, searched
+  // for a wedding without noticing.
+  const EVENTS = ['vivaha', 'griha_pravesh', 'vahana'];
+  const addDays = (iso: string, n: number) => { const [y, m, d] = iso.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10); };
+  const base = { hash: '#/muhurta', events: EVENTS, deepEvent: null, deep: null, draft: null, last: null, today: '2027-01-02', addDays };
+  const draft: MuhurtaDraft = { hash: '#/muhurta', event: 'griha_pravesh', from: '2027-03-01', to: '2027-04-15', strictness: 'family', useBirth: false };
+
+  it('a first visit starts as before: the first event, today and 60 days, standard', () => {
+    expect(muhurtaFormStart(base)).toEqual({ event: undefined, from: '2027-01-02', to: '2027-03-03', strictness: 'standard', useBirth: true });
+  });
+  it('with no change on the form, the last search fills it, as before', () => {
+    const last = { event: 'vahana', from: '2027-02-01', to: '2027-02-20' };
+    expect(muhurtaFormStart({ ...base, last })).toEqual({ event: 'vahana', from: '2027-02-01', to: '2027-02-20', strictness: 'standard', useBirth: true });
+  });
+  it('what the person chose on the form comes back after the city is changed', () => {
+    expect(muhurtaFormStart({ ...base, draft })).toEqual({ event: 'griha_pravesh', from: '2027-03-01', to: '2027-04-15', strictness: 'family', useBirth: false });
+    // also over an earlier search
+    expect(muhurtaFormStart({ ...base, draft, last: { event: 'vivaha', from: '2027-01-02', to: '2027-03-03' } }).event).toBe('griha_pravesh');
+  });
+  it('a month link from a page still opens its own event and month, whatever was chosen elsewhere', () => {
+    const deep = deepMonthSearch('2027-05', '2027-01-02');
+    const r = muhurtaFormStart({ ...base, hash: '#/muhurta/vivaha/2027-05', deepEvent: 'vivaha', deep, draft });
+    expect(r).toEqual({ event: 'vivaha', from: '2027-05-01', to: '2027-05-31', strictness: 'standard', useBirth: true });
+  });
+  it('a change made on that linked form is kept too', () => {
+    const deep = deepMonthSearch('2027-05', '2027-01-02');
+    const onLink: MuhurtaDraft = { ...draft, hash: '#/muhurta/vivaha/2027-05' };
+    expect(muhurtaFormStart({ ...base, hash: '#/muhurta/vivaha/2027-05', deepEvent: 'vivaha', deep, draft: onLink }).event).toBe('griha_pravesh');
+  });
+  it('an event the app does not have, or a date that is not a date, is not put back', () => {
+    const odd: MuhurtaDraft = { ...draft, event: 'nothing', from: '', to: 'soon', strictness: 'x' };
+    expect(muhurtaFormStart({ ...base, draft: odd })).toEqual({ event: undefined, from: '2027-01-02', to: '2027-03-03', strictness: 'standard', useBirth: false });
+  });
+  it('the screen keeps each choice as it is made, and starts from it', () => {
+    const muhurta = fn('renderMuhurta');
+    expect(main).toContain('let muhurtaDraft: MuhurtaDraft | null = null;');
+    expect(muhurta).toContain('const start = muhurtaFormStart({ hash: location.hash, events: packs.map((p: any) => p.id), deepEvent: deepEv, deep, draft: muhurtaDraft, last: lastReq, today: todayIso(), addDays: addIso });');
+    expect(muhurta).toContain("for (const id of ['#ev', '#from', '#to', '#strict']) view.querySelector(id)!.addEventListener('change', keepChoices);");
+    expect(muhurta).toContain("useBirth?.addEventListener('click', () => { useBirth.classList.toggle('on'); keepChoices(); });");
+    for (const v of ['family', 'standard', 'relaxed']) expect(muhurta).toContain(`<option value="${v}" \${start.strictness === '${v}' ? 'selected' : ''}>`);
+    // a report opened again from "My reports" brings its own search: the kept choices belong to another one
+    expect(fn('openMyReport')).toContain('muhurtaDraft = null;');
   });
 });
