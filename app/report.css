@@ -221,7 +221,7 @@ body[data-report] .view { max-width: 1180px; }
 @page report { size: A4 landscape; margin: 0; }
 @media print {
   html, body { background: #fff !important; }
-  body[data-report] .topbar, body[data-report] .tabbar, body[data-report] .stars, body[data-report] .desk-bg, body[data-report] .desk-rail, body[data-report] #sheet-root, body[data-report] .toast,
+  body[data-report] .topbar, body[data-report] .tabbar, body[data-report] .stars, body[data-report] .desk-bg, body[data-report] .desk-rail, body[data-report] #sheet-root, body[data-report] .toast, body[data-report] #sakred-ios-hint,
   body[data-report] .rp-toolbar, body[data-report] .rp-blur, body[data-report] .rp-lockcard { display: none !important; }
   body[data-report] .app-shell { display: block !important; max-width: none !important; margin: 0 !important; padding: 0 !important; }
   body[data-report] .view { max-width: none !important; margin: 0 !important; padding: 0 !important; border: 0 !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; backdrop-filter: none !important; }

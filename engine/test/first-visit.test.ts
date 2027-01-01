@@ -9,6 +9,7 @@ import { firstRunTarget, firstRunGo } from '../../app/first-run.ts';
 const read = (p: string) => fs.readFileSync(new URL(p, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const main = read('../../app/main.ts');
 const css = read('../../app/styles.css');
+const reportCss = read('../../app/report.css');
 /** The source of one top-level function of main.ts, from its name to its closing brace at the start of a line. */
 const fn = (name: string) => {
   const m = new RegExp(`(?:async )?function ${name}\\([\\s\\S]*?\\n\\}`).exec(main);
@@ -75,5 +76,40 @@ describe('first run: the button names the screen it opens', () => {
     expect(welcome).toContain('const go = firstRunGo(deep);');
     expect(welcome).toContain('id="w-go">${go.icon} ${t(go.key)}</button>');
     expect(welcome).not.toContain("deep === 'milan' ?");
+  });
+});
+
+describe('the "Add to Home Screen" note does not cover the tab bar', () => {
+  const hint = read('../../public/ios-hint.js');
+  const num = (re: RegExp, src: string, what: string) => { const m = re.exec(src); expect(m, what).not.toBeNull(); return Number(m![1]); };
+
+  it('the note and the tab bar really do share the bottom of the window', () => {
+    // the shared note: fixed, 12px above the bottom, on top of everything
+    expect(hint).toContain("bar.id = 'sakred-ios-hint';");
+    expect(hint).toContain("s.bottom = 'calc(12px + env(safe-area-inset-bottom, 0px))';");
+    // the app's tab bar: fixed at the very bottom, --tab-h tall
+    expect(css).toMatch(/\.tabbar \{ position: fixed; bottom: 0; left: 0; right: 0; height: var\(--tab-h\);/);
+    expect(num(/--tab-h: (\d+)px;/, css, '--tab-h')).toBeGreaterThan(12);
+  });
+  it('once the tab bar is shown, the note sits above it', () => {
+    expect(css).toContain('body[data-onboard="1"] #sakred-ios-hint { bottom: calc(var(--tab-h) + 12px + env(safe-area-inset-bottom, 0px)) !important; }');
+    // route() sets data-onboard to "1" exactly when it shows the tab bar
+    const route = fn('route');
+    expect(route).toContain("document.getElementById('tabbar')!.style.display = S.onboarded ? '' : 'none';");
+    expect(route).toContain("document.body.dataset.onboard = S.onboarded ? '1' : '0';");
+  });
+  it('a short message still shows over the note, and the note steps aside for an open sheet', () => {
+    const noteZ = num(/s\.zIndex = '(\d+)';/, hint, 'the z-index of the note');
+    const toastZ = num(/\.toast \{[^}]*z-index: (\d+);/, css, 'the z-index of .toast');
+    expect(toastZ).toBeGreaterThan(noteZ);
+    expect(toastZ).toBeLessThanOrEqual(2147483647);
+    expect(css).toContain('body:has(#sheet-root .sheet) #sakred-ios-hint { display: none !important; }');
+  });
+  it('the note is not printed on a report (a fixed bar is repeated on every printed page)', () => {
+    const print = reportCss.slice(reportCss.indexOf('@media print {'));
+    const hidden = /([^{}]*)\{ display: none !important; \}/.exec(print);
+    expect(hidden, 'the list of things a printed report leaves out').not.toBeNull();
+    expect(hidden![1]).toContain('body[data-report] .tabbar');
+    expect(hidden![1]).toContain('body[data-report] #sakred-ios-hint');
   });
 });
