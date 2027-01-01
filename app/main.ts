@@ -632,11 +632,15 @@ function renderWelcome() {
   // A visitor who arrived on a feature's link (e.g. /kundli-matching/ → #/milan) goes there after this screen, not to Today.
   const deep = (location.hash.match(/^#\/(milan|naam|muhurta|festivals|shagun)(?:$|\/)/) ?? [])[1];
   const langs = U.languages as { code: Lang; native: string; en: string; beta?: boolean }[];
-  view.innerHTML = `<div class="hero">${heroArt}<h1 style="font-weight:300;font-size:32px">ShubhDate</h1><p class="muted small">${t('settings.language')}</p></div>
-  <div class="lang-grid">${langs.map(l => `<div class="lang-cell ${S.lang === l.code ? 'selected' : ''}" data-lang="${l.code}"><div class="native">${esc(l.native)}</div><div class="en">${esc(l.en)}${l.beta ? ` <span class="beta">beta</span>` : ''}</div></div>`).join('')}</div>
-  <div class="card mt"><div class="label">${t('settings.city')}</div><button class="btn btn-outline" id="w-city">${esc(S.city.name)} · ${esc(S.city.region)}</button></div>
-  <div class="card"><div class="field"><label>${t('settings.region')}</label><select id="w-region">${(['north', 'west', 'south', 'east', 'diaspora'] as const).map(r => `<option value="${r}" ${S.region === r ? 'selected' : ''}>${t('settings.' + r)}</option>`).join('')}</select></div></div>
+  // The city (already guessed from the phone's time zone) and the button that starts the app come first: on a phone
+  // the nine languages fill more than a screen, and under them the button was out of sight. Language, already set
+  // from the phone's own, and tradition follow for those who want to change them.
+  view.innerHTML = `<div class="hero first-run">${heroArt}<h1 style="font-weight:300;font-size:32px">ShubhDate</h1></div>
+  <div class="card"><div class="label">${t('settings.city')}</div><button class="btn btn-outline" id="w-city">${esc(S.city.name)} · ${esc(S.city.region)}</button></div>
   <button class="btn btn-gold" id="w-go">${deep === 'milan' ? `💞 ${t('milan.title')}` : `✨ ${t('nav.today')}`}</button>
+  <div class="label mt" style="margin-bottom:8px">${t('settings.language')}</div>
+  <div class="lang-grid">${langs.map(l => `<div class="lang-cell ${S.lang === l.code ? 'selected' : ''}" data-lang="${l.code}"><div class="native">${esc(l.native)}</div><div class="en">${esc(l.en)}${l.beta ? ` <span class="beta">beta</span>` : ''}</div></div>`).join('')}</div>
+  <div class="card mt"><div class="field"><label>${t('settings.region')}</label><select id="w-region">${(['north', 'west', 'south', 'east', 'diaspora'] as const).map(r => `<option value="${r}" ${S.region === r ? 'selected' : ''}>${t('settings.' + r)}</option>`).join('')}</select></div></div>
   <p class="small dim center mt">No ads · no account · birth data stays on this phone</p>`;
   view.querySelectorAll('[data-lang]').forEach(el => el.addEventListener('click', () => { S.lang = (el as HTMLElement).dataset.lang as Lang; saveSettings(); updateChrome(); renderWelcome(); }));
   view.querySelector('#w-city')!.addEventListener('click', () => cityPicker(c => { S.city = c; saveSettings(); updateChrome(); renderWelcome(); }));
