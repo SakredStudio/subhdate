@@ -23,6 +23,7 @@ import { playAppDetector, chromeTabWithApp, TWA_FLAG, type PlayAppState } from '
 import { searchMatchesSettings, searchedPlace, deepMonthSearch } from './muhurta-search.ts';
 import { loadEntitlement } from './entitlement.ts';
 import { rollToday } from './today-clock.ts';
+import { firstRunTarget, firstRunGo } from './first-run.ts';
 import { pushAvailable, enableReminders, disableReminders, remindersOn, syncReminders, sendTestReminder, chosenTopics, TOPICS, type Topic } from './push.ts';
 import { loadNudges, saveNudges, recordOpen, recordSearch, rateNudgeDue } from './nudges.ts';
 import './report.css';
@@ -629,15 +630,17 @@ async function renderSettings() {
 
 // ---------- Onboarding (first run: language + city) ----------
 function renderWelcome() {
-  // A visitor who arrived on a feature's link (e.g. /kundli-matching/ → #/milan) goes there after this screen, not to Today.
-  const deep = (location.hash.match(/^#\/(milan|naam|muhurta|festivals|shagun)(?:$|\/)/) ?? [])[1];
+  // A visitor who arrived on a feature's link (e.g. /kundli-matching/ → #/milan) goes there after this screen, not to
+  // Today, and the button says so (first-run.ts).
+  const deep = firstRunTarget(location.hash);
+  const go = firstRunGo(deep);
   const langs = U.languages as { code: Lang; native: string; en: string; beta?: boolean }[];
   // The city (already guessed from the phone's time zone) and the button that starts the app come first: on a phone
   // the nine languages fill more than a screen, and under them the button was out of sight. Language, already set
   // from the phone's own, and tradition follow for those who want to change them.
   view.innerHTML = `<div class="hero first-run">${heroArt}<h1 style="font-weight:300;font-size:32px">ShubhDate</h1></div>
   <div class="card"><div class="label">${t('settings.city')}</div><button class="btn btn-outline" id="w-city">${esc(S.city.name)} · ${esc(S.city.region)}</button></div>
-  <button class="btn btn-gold" id="w-go">${deep === 'milan' ? `💞 ${t('milan.title')}` : `✨ ${t('nav.today')}`}</button>
+  <button class="btn btn-gold" id="w-go">${go.icon} ${t(go.key)}</button>
   <div class="label mt" style="margin-bottom:8px">${t('settings.language')}</div>
   <div class="lang-grid">${langs.map(l => `<div class="lang-cell ${S.lang === l.code ? 'selected' : ''}" data-lang="${l.code}"><div class="native">${esc(l.native)}</div><div class="en">${esc(l.en)}${l.beta ? ` <span class="beta">beta</span>` : ''}</div></div>`).join('')}</div>
   <div class="card mt"><div class="field"><label>${t('settings.region')}</label><select id="w-region">${(['north', 'west', 'south', 'east', 'diaspora'] as const).map(r => `<option value="${r}" ${S.region === r ? 'selected' : ''}>${t('settings.' + r)}</option>`).join('')}</select></div></div>
