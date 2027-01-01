@@ -5,6 +5,7 @@ import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import UI from '../../i18n/ui.json' with { type: 'json' };
 import { firstRunTarget, firstRunGo } from '../../app/first-run.ts';
+import { iosBannerDue } from '../../app/nudges.ts';
 
 const read = (p: string) => fs.readFileSync(new URL(p, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const main = read('../../app/main.ts');
@@ -111,5 +112,24 @@ describe('the "Add to Home Screen" note does not cover the tab bar', () => {
     expect(hidden, 'the list of things a printed report leaves out').not.toBeNull();
     expect(hidden![1]).toContain('body[data-report] .tabbar');
     expect(hidden![1]).toContain('body[data-report] #sakred-ios-hint');
+  });
+});
+
+describe('Today: the install banner shows only where its words are true', () => {
+  it('its words are about an iPhone, in every language', () => {
+    const U = UI as unknown as Record<string, Record<string, string>>;
+    for (const lang of ['en', 'hi', 'gu', 'hinglish']) expect(U[lang]['ios.banner'], lang).toContain('iPhone');
+  });
+  it('an iPhone or iPad in a browser tab gets it, until it is closed', () => {
+    expect(iosBannerDue({ ios: true, standalone: false, dismissed: false })).toBe(true);
+    expect(iosBannerDue({ ios: true, standalone: false, dismissed: true })).toBe(false);
+    expect(iosBannerDue({ ios: true, standalone: true, dismissed: false })).toBe(false);
+  });
+  it('an Android phone or a computer is not told to install on "your iPhone"', () => {
+    expect(iosBannerDue({ ios: false, standalone: false, dismissed: false })).toBe(false);
+    expect(iosBannerDue({ ios: false, standalone: true, dismissed: false })).toBe(false);
+  });
+  it('the Today screen asks it', () => {
+    expect(fn('renderToday')).toContain("const showInstallBanner = iosBannerDue({ ios: isIos(), standalone: isStandalone(), dismissed: localStorage.getItem(IOS_DISMISS_KEY) === '1' });");
   });
 });

@@ -60,6 +60,13 @@ export function rateNudgeDue(state: NudgeState, today: string, now: Date = new D
   return used !== null && used >= RATE_MIN_DAYS;
 }
 
+/** The install banner on Today. Its words are about an iPhone ("Install ShubhDate on your iPhone ..."), and its
+ *  button opens the iPhone steps, so it shows on an iPhone or iPad only, in a browser tab, until it is closed.
+ *  Android phones and computers have the shared install note and the button in the top bar. */
+export function iosBannerDue(o: { ios: boolean; standalone: boolean; dismissed: boolean }): boolean {
+  return o.ios && !o.standalone && !o.dismissed;
+}
+
 const KEY = 'shubhdate.nudges';
 export function loadNudges(storage: Pick<Storage, 'getItem'> | null = typeof localStorage !== 'undefined' ? localStorage : null): NudgeState {
   try { const s = JSON.parse(storage?.getItem(KEY) || 'null'); return s && typeof s === 'object' ? s : {}; } catch { return {}; }
