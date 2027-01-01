@@ -36,3 +36,9 @@ export function deepMonthSearch(month: string | undefined, today: string): DeepM
   }
   return { from: first < today ? today : first, to: last, monthOnly: true, includeNight: true, maxDays: 31 };
 }
+
+/** "Back to results" on a day's page and on the report both lead to the Muhurta screen. Coming from one of those two
+ *  screens the ranked days are shown at once; from anywhere else (a tab, a link) the screen opens at its form. */
+export function returnsToResults(fromRoute: string | null | undefined): boolean {
+  return fromRoute === 'result' || fromRoute === 'report';
+}

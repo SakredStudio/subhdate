@@ -20,7 +20,7 @@ import { humanSource, fmtIsoDate, fmtIsoMonth } from './format.ts';
 import { isEntitled, isReportUnlocked as reportUnlockedFor, reportAccess, creditsRemaining, useStore, consumeReport, listMyReports, type MyReport, type ReportAccess } from './entitlement.ts';
 import { refreshIfStale, restorePurchases, restoreSilently, playBillingState, isAndroidWebView, markBought, forgetDevice, openManageSubscriptions, PurchaseError } from './billing.ts';
 import { playAppDetector, chromeTabWithApp, TWA_FLAG, type PlayAppState } from './play-detect.ts';
-import { searchMatchesSettings, searchedPlace, deepMonthSearch } from './muhurta-search.ts';
+import { searchMatchesSettings, searchedPlace, deepMonthSearch, returnsToResults } from './muhurta-search.ts';
 import { loadEntitlement } from './entitlement.ts';
 import { rollToday } from './today-clock.ts';
 import { firstRunTarget, firstRunGo } from './first-run.ts';
@@ -348,7 +348,7 @@ const EVENT_ICONS: Record<string, string> = { vivaha: '💍', griha_pravesh: '�
 /** #/muhurta/<event>/<YYYY-MM> (from the Vivah / Griha Pravesh Muhurat pages) preselects the event and searches that
  *  month only, night windows included, for the visitor's own city; a month already past searches from today
  *  (deepMonthSearch, review finding 63). */
-async function renderMuhurta(evArg?: string, monthArg?: string) {
+async function renderMuhurta(evArg?: string, monthArg?: string, showResults = false) {
   const seq = navSeq;
   dropStaleResults();
   const packs = await call('packs', { lang: S.lang });
@@ -374,19 +374,24 @@ async function renderMuhurta(evArg?: string, monthArg?: string) {
   view.querySelector('#pick-city')!.addEventListener('click', () => cityPicker(c => { setCity(c); }));
   const useBirth = view.querySelector('#use-birth'); useBirth?.addEventListener('click', () => useBirth.classList.toggle('on'));
   const results = view.querySelector('#results')!;
-  const run = async () => {
+  const run = async (show = true) => {
     const req: any = { event: (view.querySelector('#ev') as HTMLSelectElement).value, from: (view.querySelector('#from') as HTMLInputElement).value, to: (view.querySelector('#to') as HTMLInputElement).value, place: place(), region: S.region, monthSystem: S.monthSystem, strictness: (view.querySelector('#strict') as HTMLSelectElement).value, sunrise: S.sunrise, birth: S.birth && useBirth?.classList.contains('on') ? birthReq() : null, maxDays: 12, windowsPerDay: 3 };
     // the month a page linked to, unchanged: search it the way the page lists it (night windows, every day)
     if (deep?.monthOnly && req.event === deepEv && req.from === deep.from && req.to === deep.to) { req.includeNight = true; req.maxDays = deep.maxDays; }
     if (!req.from || !req.to || req.to < req.from) return toast('Check dates');
     if ((new Date(req.to).getTime() - new Date(req.from).getTime()) / 86400000 > 400) return toast('Max 400 days');
     results.innerHTML = `<div class="card"><p class="muted">${t('muhurta.finding')}</p><div class="skeleton"></div><div class="skeleton"></div></div>`;
+    // The button is at the end of a long form and the list is drawn under it, behind the tab bar: bring it into view,
+    // while it loads and again when it is there (as the Naam and Guna Milan screens do).
+    if (show) results.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     try { lastResult = await call('muhurta', { req, lang: S.lang }); lastReq = req; saveNudges(recordSearch(loadNudges())); try { (window as any).sakredPulse?.track('muhurat_search'); } catch { /* counts must never break the app */ } } catch (e: any) { results.innerHTML = `<div class="card">Error: ${esc(e.message)}</div>`; return; }
     renderResults(results);
+    if (show) results.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
-  view.querySelector('#find')!.addEventListener('click', run);
-  if (deepFrom) run();
-  else if (lastResult) renderResults(results);
+  view.querySelector('#find')!.addEventListener('click', () => { void run(); });
+  if (deepFrom) void run();
+  // back from a day or the report ("Back to results"): land on the list, not on the top of the form
+  else if (lastResult) { renderResults(results); if (showResults) results.scrollIntoView({ block: 'start' }); }
 }
 function renderResults(root: Element) {
   const r = lastResult;
@@ -892,6 +897,7 @@ function route() {
   abandonPending();
   const hash = location.hash || '#/today';
   const [, path, arg, ...rest] = hash.split('/');
+  const cameFrom = document.body.dataset.route;
   document.querySelectorAll('.tabbar a').forEach(a => a.classList.toggle('active', (a as HTMLElement).dataset.tab === path));
   document.getElementById('tabbar')!.style.display = S.onboarded ? '' : 'none';
   document.body.dataset.onboard = S.onboarded ? '1' : '0';
@@ -901,7 +907,7 @@ function route() {
   updateDesktopRails();
   window.scrollTo(0, 0);
   switch (path) {
-    case 'muhurta': return renderMuhurta(arg, rest[0]);
+    case 'muhurta': return renderMuhurta(arg, rest[0], returnsToResults(cameFrom));
     case 'result': return renderResult(Number(arg));
     case 'naam': return renderNaam(view, { isCurrent: ((q) => () => !isStale(q))(navSeq), t, lang: S.lang, region: S.region, base: BASE, city: S.city, esc, fmtTime, fmtDate, scoreRing, toast, call, pickCity: cityPicker, webShop, payError: showPayError, isUnlocked: isNaamUnlocked, onFirstFullRender: (key, form) => useReportCredit(key, { req: form, label: '', city: form.city.name }) });
     case 'milan': return renderMilan(view, { isCurrent: ((q) => () => !isStale(q))(navSeq), t, lang: S.lang, city: S.city, esc, toast, call, pickCity: cityPicker, base: BASE, fmtDate, webShop, payError: showPayError, isUnlocked: isReportUnlocked, onFirstFullRender: (key, form) => useReportCredit(key, { req: form, label: '', city: form.bride.city.name === form.groom.city.name ? form.bride.city.name : `${form.bride.city.name} · ${form.groom.city.name}` }) });

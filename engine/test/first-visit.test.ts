@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import UI from '../../i18n/ui.json' with { type: 'json' };
 import { firstRunTarget, firstRunGo } from '../../app/first-run.ts';
 import { iosBannerDue } from '../../app/nudges.ts';
+import { returnsToResults } from '../../app/muhurta-search.ts';
 
 const read = (p: string) => fs.readFileSync(new URL(p, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const main = read('../../app/main.ts');
@@ -131,5 +132,41 @@ describe('Today: the install banner shows only where its words are true', () => 
   });
   it('the Today screen asks it', () => {
     expect(fn('renderToday')).toContain("const showInstallBanner = iosBannerDue({ ios: isIos(), standalone: isStandalone(), dismissed: localStorage.getItem(IOS_DISMISS_KEY) === '1' });");
+  });
+});
+
+describe('Find a muhurta: the ranked days come into view', () => {
+  const muhurta = fn('renderMuhurta');
+
+  it('after "Find dates" the list is scrolled to, while it loads and when it is there', () => {
+    // The button sits at the end of a long form; the list is drawn under it, behind the tab bar.
+    expect(muhurta).toContain('const run = async (show = true) => {');
+    const run = muhurta.slice(muhurta.indexOf('const run = async (show = true) => {'), muhurta.indexOf("view.querySelector('#find')"));
+    const loading = run.indexOf("t('muhurta.finding')"), first = run.indexOf("if (show) results.scrollIntoView({ behavior: 'smooth', block: 'nearest' });");
+    const drawn = run.indexOf('renderResults(results);'), second = run.indexOf("if (show) results.scrollIntoView({ behavior: 'smooth', block: 'start' });");
+    expect(loading).toBeGreaterThan(-1);
+    expect(first).toBeGreaterThan(loading);
+    expect(drawn).toBeGreaterThan(first);
+    expect(second).toBeGreaterThan(drawn);
+    expect(muhurta).toContain("view.querySelector('#find')!.addEventListener('click', () => { void run(); });");
+  });
+  it('a month link from a page ("Times for your city in May") shows its results too', () => {
+    expect(muhurta).toContain('if (deepFrom) void run();');
+  });
+  it('"Back to results" lands on the results, not on the top of the form', () => {
+    expect(returnsToResults('result')).toBe(true);
+    expect(returnsToResults('report')).toBe(true);
+    for (const from of ['today', 'muhurta', 'festivals', 'settings', 'saved', '', undefined]) expect(returnsToResults(from), String(from)).toBe(false);
+    const route = fn('route');
+    expect(route).toContain('const cameFrom = document.body.dataset.route;');
+    expect(route.indexOf('const cameFrom = document.body.dataset.route;')).toBeLessThan(route.indexOf("document.body.dataset.route = path || 'today';"));
+    expect(route).toContain("case 'muhurta': return renderMuhurta(arg, rest[0], returnsToResults(cameFrom));");
+    expect(muhurta).toContain("else if (lastResult) { renderResults(results); if (showResults) results.scrollIntoView({ block: 'start' }); }");
+  });
+  it('the list stops below the top bar, which stays on screen, and above the tab bar', () => {
+    expect(css).toMatch(/\.topbar \{ position: sticky; top: 0;/);
+    const m = /#results \{ scroll-margin-top: (\d+)px; scroll-margin-bottom: calc\(var\(--tab-h\) \+ \d+px\); \}/.exec(css);
+    expect(m, '#results scroll margins in app/styles.css').not.toBeNull();
+    expect(Number(m![1])).toBeGreaterThanOrEqual(64);
   });
 });
