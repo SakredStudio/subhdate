@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Today's panchang, New Delhi (IST) | ShubhDate</title>
+  <meta name="robots" content="noindex">
+  <link rel="canonical" href="https://shubhdate.sakredstudio.ca/">
+  <style>
+    :root { --bg-1: #FFFDF8; --gold-dark: #946916; --maroon: #7E2D3D; --text: #251C30; --muted: rgba(37,28,48,0.72); --border: #DCCFB4; --line: #E8DCC4; }
+    * { box-sizing: border-box; }
+    html { background: var(--bg-1); color: var(--text); font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+    body { margin: 0; }
+    main { border: 1px solid var(--border); border-radius: 14px; padding: 14px 16px; }
+    h1 { font-family: Georgia, 'Times New Roman', serif; font-weight: 500; font-size: 20px; line-height: 1.2; margin: 0 0 8px; color: var(--maroon); }
+    .big { font-size: 22px; font-weight: 600; line-height: 1.25; margin: 0 0 2px; }
+    .sub { font-size: 15.5px; margin: 0 0 8px; }
+    dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0 0 10px; font-size: 14.5px; }
+    dt { color: var(--gold-dark); font-weight: 600; }
+    dd { margin: 0; }
+    .note { color: var(--muted); font-size: 12.5px; line-height: 1.5; margin: 6px 0 0; }
+    .more { font-size: 13.5px; line-height: 1.5; margin: 10px 0 0; }
+    #card:not([hidden]) + .more { border-top: 1px solid var(--line); padding-top: 10px; }
+    a { color: var(--gold-dark); }
+    [hidden] { display: none; }
+  </style>
+</head>
+<body>
+<main>
+  <div id="card" hidden>
+    <h1>Today's panchang</h1>
+    <p class="big" id="day"></p>
+    <dl>
+      <dt>Tithi</dt><dd id="tithi"></dd>
+      <dt>Nakshatra</dt><dd id="nakshatra"></dd>
+      <dt>Sunrise</dt><dd id="sunrise"></dd>
+      <dt>Sunset</dt><dd id="sunset"></dd>
+    </dl>
+  </div>
+  <p class="more">For New Delhi (IST). <a href="https://shubhdate.sakredstudio.ca/" target="_blank" rel="noopener">Open ShubhDate</a> for your own city.</p>
+</main>
+<script src="widget.js"></script>
+</body>
+</html>

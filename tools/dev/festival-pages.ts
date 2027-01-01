@@ -10,7 +10,9 @@ import { PLACE, type L } from './page-copy.ts';
 import { YEAR, LANGS, DELHI, COLS, ui, dayText, tithiText, cityFaq, freeFaq, render, isMain, type Page, type Faq } from './year-pages.ts';
 
 // Drik Panchang, calendars/hindu/hinducalendar.html?year=2027 (Devutthana Ekadashi: vrats/ekadashidates.html?year=2027),
-// New Delhi: the date it gives for each festival the engine knows.
+// New Delhi: the date it gives for each festival the engine knows. Raksha Bandhan, Janmashtami, Ganesh Chaturthi, Navratri and
+// Dussehra (in the engine since 2026-12-30) have not been read there for 2027 yet, so they are left out: add each one's date
+// here, and its id to CHECKED in toronto-pages.ts, once it has been read by hand, and run both generators.
 export const DRIK: Record<string, string> = {
   makar_sankranti: '2027-01-15', vasant_panchami: '2027-02-11', maha_shivaratri: '2027-03-06', holika_dahan: '2027-03-21', holi: '2027-03-22',
   karwa_chauth: '2027-10-18', dhanteras: '2027-10-27', diwali: '2027-10-29', govardhan: '2027-10-30', bhai_dooj: '2027-10-31', devutthani_ekadashi: '2027-11-10',
@@ -70,9 +72,10 @@ export function build(): Page[] {
     const c = C[l];
     const faq: Faq = [...ROWS.filter(f => ASK.includes(f.id)).sort((a, b) => ASK.indexOf(a.id) - ASK.indexOf(b.id)).map(c.when), cityFaq(l), freeFaq(l)];
     return render(l, {
-      guide: 'festivals', title: c.title, desc: c.desc, h1: c.h1, lead: c.lead, cta: c.cta, hash: '#/festivals', intro: c.intro,
+      guide: 'festivals', share: true, title: c.title, desc: c.desc, h1: c.h1, lead: c.lead, cta: c.cta, hash: '#/festivals', intro: c.intro,
       head: [COLS[l].date, ui(l, 'today.festival'), COLS[l].tithi],
       rows: ROWS.map(f => [dayText(l, f.date), name(l, f), tithiOf(l, f)]),
+      under: l === 'en' ? '<a href="toronto/">Hindu festivals 2027 in Toronto</a>: the same festivals with Toronto\'s own dates and puja times.' : undefined,
       conv: [], faq,
     });
   });

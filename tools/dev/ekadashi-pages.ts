@@ -80,13 +80,16 @@ const C: Record<L, { title: string; desc: string; h1: string; lead: string; cta:
   },
 };
 
+/** For the "Next Ekadashi" widget (tools/dev/widget-pages.ts): the English page's own title and its Ekadashi (Smarta) line. */
+export const EN = { title: C.en.title, conv: C.en.conv };
+
 export function build(): Page[] {
   if (!n) throw new Error('no Ekadashi date is confirmed');
   return LANGS.map(l => {
     const c = C[l];
     const faq: Faq = [c.count, ...(devListed ? [c.dev] : []), cityFaq(l), freeFaq(l)];
     return render(l, {
-      guide: 'ekadashi', title: c.title, desc: c.desc, h1: c.h1, lead: c.lead, cta: c.cta, hash: '#/festivals', intro: c.intro,
+      guide: 'ekadashi', share: true, title: c.title, desc: c.desc, h1: c.h1, lead: c.lead, cta: c.cta, hash: '#/festivals', intro: c.intro,
       head: [COLS[l].date, COLS[l].tithi, COLS[l].begins, COLS[l].ends],
       rows: ROWS.map(r => [r.listed ? dayText(l, r.fast) : '–', tithiText(l, r.amanta, r.paksha, r.name), whenText(l, r.start), whenText(l, r.end)]),
       under: out ? c.under : undefined,

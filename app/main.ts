@@ -1,5 +1,8 @@
 // ShubhDate app shell: hash router, settings, screens. Vanilla ES modules; engine runs in a Web Worker.
 import UI from '../i18n/ui.json' with { type: 'json' };
+import { nearest, moreBlock, wireMore } from './festival-list.ts';
+import { calendarHtml, wireCalendar, viewSwitch, firstPick, type CalMonth, type CalText } from './festival-calendar.ts';
+import { parseMonth } from '../engine/month.ts';
 import { CITIES, searchCities, cityAtPosition, snapToListedCity, normTz, type City } from './cities.ts';
 import { call, dayCached, abandonPending } from './engine-client.ts';
 import { db, type SavedItem } from './db.ts';
@@ -13,7 +16,7 @@ import { webOffer, startWebCheckout, claimWebPurchase, restoreWebPurchase, takeP
 import { renderNaam, openSavedNaam } from './screens/naam.ts';
 import { renderMilan, openSavedMilan } from './screens/milan.ts';
 import { renderShagun } from './screens/shagun.ts';
-import { humanSource, fmtIsoDate } from './format.ts';
+import { humanSource, fmtIsoDate, fmtIsoMonth } from './format.ts';
 import { isEntitled, isReportUnlocked as reportUnlockedFor, reportAccess, creditsRemaining, useStore, consumeReport, listMyReports, type MyReport, type ReportAccess } from './entitlement.ts';
 import { refreshIfStale, restorePurchases, restoreSilently, playBillingState, isAndroidWebView, markBought, forgetDevice, openManageSubscriptions, PurchaseError } from './billing.ts';
 import { playAppDetector, chromeTabWithApp, TWA_FLAG, type PlayAppState } from './play-detect.ts';
@@ -112,6 +115,10 @@ void playAppState().catch(() => null); // keeps the start marker at once, before
 const grahaCard = (medium: string, cls: string) => `<a class="${cls} graha-promo" href="${GRAHA_URL}?utm_source=shubhdate&amp;utm_medium=${medium}" target="_blank" rel="noopener">
   <img src="${BASE}report-lotus.webp" width="72" height="72" alt="">
   <span class="graha-txt"><span class="label">${esc(t('graha.label'))}</span><b>${esc(t('graha.title'))}</b><span class="small muted">${esc(t('graha.body'))}</span><span class="graha-cta">${esc(t('graha.cta'))} ›</span></span></a>`;
+// The demand test "Ask your chart" (28 Dec 2026): one line under the Graha card on Today. The page is in English only, so
+// the line shows in English only. It sits in the Graha slot, so it is never inside the Play app (that site sells by Stripe).
+const ASK_CHART_URL = `${GRAHA_URL}ask-your-chart`;
+const askChartLine = () => S.lang === 'en' ? `<p class="ask-chart small muted">An idea we are testing: would you ask your chart one question? <a href="${ASK_CHART_URL}" target="_blank" rel="noopener">Tell us which one</a></p>` : '';
 // One plain rating card on Today, Play-installed app only, after real use (see nudges.ts). Local counters only.
 const localDay = () => new Intl.DateTimeFormat('en-CA').format(new Date());
 saveNudges(recordOpen(loadNudges(), localDay()));
@@ -126,7 +133,7 @@ async function mountRateCard(host: Element | null) {
 /** Fills a placeholder with the Graha card unless this is the Play app. The slot stays empty until that is known. */
 async function mountGrahaPromo(host: Element | null, medium: string, cls = 'card') {
   if (!host || await isPlayApp()) return;
-  if (host.isConnected) host.innerHTML = grahaCard(medium, cls);
+  if (host.isConnected) host.innerHTML = grahaCard(medium, cls) + (medium === 'today' ? askChartLine() : '');
 }
 const QR_ROWS = [533480831,273556289,391678301,391983709,390935389,274718017,534074751,166144,502993348,309836584,470277195,145716874,443796593,309775922,467674585,170037044,451090044,376913812,424697685,194409486,33246185,488327936,458826623,52103745,301175389,494943837,331111261,153055297,458999935];
 function qrSvg() {
@@ -233,8 +240,8 @@ function onClockTick() {
 let festCache: { key: string; list: any[] } | null = null;
 // Saved festival lists are keyed on this: raise it whenever engine/festivals.ts or data/festivals.json changes results
 // (f2 = 2026-12-06, a tithi after a same-day new moon belongs to the next month; f3 = 2026-12-24, the festival and Ekadashi day rules;
-// f4 = 2026-12-25, Purnima added).
-const FEST_CACHE_V = 'f4';
+// f4 = 2026-12-25, Purnima added; f5 = 2026-12-30, Raksha Bandhan, Janmashtami, Ganesh Chaturthi, Navratri and Dussehra added).
+const FEST_CACHE_V = 'f6';
 async function festivalsFor(from: string, to: string) {
   const key = `${from}|${to}|${S.city.lat}|${S.city.lon}|${S.region}|${S.lang}`;
   if (festCache?.key === key) return festCache.list;
@@ -318,7 +325,7 @@ async function renderToday() {
     const slot = view.querySelector('#fest-slot');
     const todayFests = fests.filter((f: any) => f.date === date);
     if (isStale(seq) || !slot || !todayFests.length) return;
-    slot.innerHTML = `<div class="card gold"><div class="label">${t('today.festival')}</div>${todayFests.map((f: any) => `<h2>${esc(f.name)}</h2><p class="small muted">${esc(f.tithiLabel ?? '')}${f.window ? ` · ${t('fest.window')} ${fmtTime(f.window.start)}–${fmtTime(f.window.end)}` : ''}${f.moonrise ? ` · ${t('fest.moonrise')} ${fmtTime(f.moonrise)}` : ''}${f.span ? `<br>${purnimaTimes(f)}` : ''}${f.diaspora?.differs ? `<br>${t('fest.differs', { date: fmtDate(f.diaspora.delhiDate) })}` : ''}${f.noteText ? `<br>${esc(f.noteText)}` : ''}</p>`).join('')}</div>`;
+    slot.innerHTML = `<div class="card gold"><div class="label">${t('today.festival')}</div>${todayFests.map((f: any) => `<h2>${esc(f.name)}</h2><p class="small muted">${esc(f.tithiLabel ?? '')}${f.window ? ` · ${t('fest.window')} ${fmtTime(f.window.start)}–${fmtTime(f.window.end)}` : ''}${f.moonrise ? ` · ${t('fest.moonrise')} ${fmtTime(f.moonrise)}` : ''}${f.span ? `<br>${purnimaTimes(f)}` : ''}${vaishnavaDay(f) ? `<br>${vaishnavaDay(f)}` : ''}${f.diaspora?.differs ? `<br>${t('fest.differs', { date: fmtDate(f.diaspora.delhiDate) })}` : ''}${f.noteText ? `<br>${esc(f.noteText)}` : ''}</p>`).join('')}</div>`;
   });
   view.querySelector('#prev')!.addEventListener('click', () => { todayDate = addIso(todayDate, -1); renderToday(); });
   view.querySelector('#next')!.addEventListener('click', () => { todayDate = addIso(todayDate, 1); renderToday(); });
@@ -425,22 +432,54 @@ function downloadIcs(name: string, w: any, d: any, city: string) {
 const VRATS = ['ekadashi', 'purnima'];
 /** Purnima's begin and end, and its sunrise day when that is the day after the fast. */
 const purnimaTimes = (f: any) => `${t('fest.span', { start: fmtMoment(f.span.start), end: fmtMoment(f.span.end) })}${f.sunriseDate ? `<br>${t('fest.alsoSunrise', { date: fmtDate(f.sunriseDate) })}` : ''}`;
-async function renderFestivals() {
+/** Janmashtami: the day after, when many Vaishnava calendars keep that one. */
+const vaishnavaDay = (f: any) => f.id === 'janmashtami' && f.sunriseDate ? t('fest.alsoVaishnava', { date: fmtDate(f.sunriseDate) }) : '';
+const calText = (): CalText => ({ esc, t, monthTitle: (y, mo) => fmtIsoMonth(y, mo, S.lang), fmtDate });
+const calMem = new Map<string, CalMonth>();
+/** One month for the calendar view; kept in memory and between visits like the festival list. */
+async function monthFor(year: number, month: number): Promise<CalMonth> {
+  const key = `month|${year}-${month}|${S.city.lat}|${S.city.lon}|${S.city.tz}|${S.region}|${S.monthSystem}|${S.sunrise}|${S.lang}|${FEST_CACHE_V}`;
+  const hit = calMem.get(key) ?? await db.cacheGet<CalMonth>(key);
+  if (hit) { calMem.set(key, hit); return hit; }
+  const r = await call<CalMonth>('month', { year, month, place: place(), opts: engineOpts(), lang: S.lang });
+  calMem.set(key, r); void db.cacheSet(key, r); return r;
+}
+async function renderFestCalendar(monthArg?: string) {
   const seq = navSeq;
-  view.innerHTML = `<h1>${t('fest.title')}</h1><p class="muted small">${t('fest.sub')} · ${esc(S.city.name)}</p><div class="skeleton"></div><div class="skeleton"></div>`;
+  const today = todayIso();
+  const [year, month] = parseMonth(monthArg) ?? parseMonth(today.slice(0, 7))!;
+  const head = `<h1>${t('fest.title')}</h1><p class="muted small">${t('fest.sub')} · ${esc(S.city.name)}</p>${viewSwitch('calendar', calText())}`;
+  view.innerHTML = `${head}<div class="skeleton"></div><div class="skeleton"></div>`;
+  let data: CalMonth; try { data = await monthFor(year, month); if (isStale(seq)) return; } catch (e: any) { if (isStale(seq)) return; view.innerHTML = `${head}<div class="card">Error ${esc(e.message)}</div>`; return; }
+  view.innerHTML = head + calendarHtml(data, today, firstPick(data, today), calText());
+  wireCalendar(view, data, calText());
+}
+async function renderFestivals(sub?: string, monthArg?: string) {
+  if (sub === 'calendar') return renderFestCalendar(monthArg);
+  const seq = navSeq;
+  view.innerHTML = `<h1>${t('fest.title')}</h1><p class="muted small">${t('fest.sub')} · ${esc(S.city.name)}</p>${viewSwitch('list', calText())}<div class="skeleton"></div><div class="skeleton"></div>`;
   const from = addIso(todayIso(), -3); const to = addIso(from, 200);
   let list: any[]; try { list = await festivalsFor(from, to); if (isStale(seq)) return; } catch (e: any) { if (isStale(seq)) return; view.innerHTML += `<div class="card">Error ${esc(e.message)}</div>`; return; }
-  const main = list.filter(f => !VRATS.includes(f.id)); const ek = list.filter(f => f.id === 'ekadashi'); const pu = list.filter(f => f.id === 'purnima');
-  view.innerHTML = `<h1>${t('fest.title')}</h1><p class="muted small">${t('fest.sub')} · ${esc(S.city.name)}</p>
-  ${main.map(f => `<div class="card"><div class="row" style="border:0"><span class="k"><b style="color:var(--gold-light)">${esc(fmtDate(f.date))}</b></span><span class="v small muted">${esc(f.deity ?? '')}</span></div><h2>${esc(f.name)}</h2><p class="small muted">${esc(f.tithiLabel ?? '')}${f.instant ? ' · ' + fmtTimeD(f.instant, f.date) : ''}</p>
-    ${f.window ? `<div class="row"><span class="k">${t('fest.window')} (${esc(f.window.label)})</span><span class="v">${fmtTimeD(f.window.start, f.date)}–${fmtTimeD(f.window.end, f.date)}</span></div>` : ''}
+  const today = todayIso();
+  const main = nearest(list.filter(f => !VRATS.includes(f.id)), today); const ek = nearest(list.filter(f => f.id === 'ekadashi'), today); const pu = nearest(list.filter(f => f.id === 'purnima'), today);
+  const festCard = (f: any) => `<div class="card"><div class="row" style="border:0"><span class="k"><b style="color:var(--gold-light)">${esc(fmtDate(f.date))}</b></span><span class="v small muted">${esc(f.deity ?? '')}</span></div><h2>${esc(f.name)}</h2><p class="small muted">${esc(f.tithiLabel ?? '')}${f.instant ? ' · ' + fmtTimeD(f.instant, f.date) : ''}</p>
+    ${f.window ? `<div class="row"><span class="k">${t('fest.window')} (${esc(t(`fest.win.${f.window.label}`))})</span><span class="v">${fmtTimeD(f.window.start, f.date)}–${fmtTimeD(f.window.end, f.date)}</span></div>` : ''}
     ${f.moonrise ? `<div class="row"><span class="k">${t('fest.moonrise')}</span><span class="v"><b>${fmtTime(f.moonrise)}</b></span></div>` : ''}
-    ${f.bhadraNote ? `<p class="small">${t('fest.bhadra', { time: fmtTimeD(f.bhadraNote.until, f.date) })}</p>` : ''}
+    ${f.bhadraNote ? `<p class="small">${t(f.id === 'raksha_bandhan' ? 'fest.bhadraRakhi' : 'fest.bhadra', { time: fmtTimeD(f.bhadraNote.until, f.date) })}</p>` : ''}
+    ${vaishnavaDay(f) ? `<p class="small">${vaishnavaDay(f)}</p>` : ''}
     ${f.diaspora ? `<p class="small ${f.diaspora.differs ? '' : 'muted'}">${f.diaspora.differs ? '🌏 ' + t('fest.differs', { date: fmtDate(f.diaspora.delhiDate) }) : t('fest.same')}</p>` : ''}
     ${f.noteText ? `<p class="small muted">${esc(f.noteText)}</p>` : ''}
-    <p class="small dim">${esc(humanSource(f.source))}</p></div>`).join('')}
-  <details class="card"><summary class="label">Ekadashi (Smarta) · ${ek.length}</summary>${ek.map(f => `<div class="row"><span class="k">${esc(fmtDate(f.date))}</span><span class="v small">${esc(f.tithiLabel)}</span></div>`).join('')}</details>
-  <details class="card" id="purnima"><summary class="label">${esc(pu[0]?.name ?? 'Purnima')} · ${pu.length}</summary><p class="small muted">${t('fest.purnimaNote')}</p>${pu.map(f => `<div class="row"><span class="k">${esc(fmtDate(f.date))}</span><span class="v small">${esc(f.tithiLabel)}${f.moonrise ? ` · ${t('fest.moonrise')} ${fmtTime(f.moonrise)}` : ''}</span></div><p class="small muted">${purnimaTimes(f)}</p>`).join('')}</details>`;
+    <p class="small dim">${esc(t(`fest.how.${f.id}`))}</p></div>`;
+  const ekRow = (f: any) => `<div class="row"><span class="k">${esc(fmtDate(f.date))}</span><span class="v small">${esc(f.tithiLabel)}</span></div>`;
+  const puRow = (f: any) => `<div class="row"><span class="k">${esc(fmtDate(f.date))}</span><span class="v small">${esc(f.tithiLabel)}${f.moonrise ? ` · ${t('fest.moonrise')} ${fmtTime(f.moonrise)}` : ''}</span></div><p class="small muted">${purnimaTimes(f)}</p>`;
+  const more = (id: string, rest: any[], row: (f: any) => string) => moreBlock(id, rest.map(row).join(''), rest.length, esc(t('fest.more', { n: rest.length })), esc(t('fest.less')));
+  const puName = [...pu.shown, ...pu.rest][0]?.name ?? 'Purnima';
+  view.innerHTML = `<h1>${t('fest.title')}</h1><p class="muted small">${t('fest.sub')} · ${esc(S.city.name)}</p>${viewSwitch('list', calText())}
+  ${main.shown.map(festCard).join('')}
+  ${more('fest-more-main', main.rest, festCard)}
+  <div class="card" id="ekadashi"><div class="label">Ekadashi (Smarta)</div>${ek.shown.map(ekRow).join('')}${more('fest-more-ek', ek.rest, ekRow)}</div>
+  <div class="card" id="purnima"><div class="label">${esc(puName)}</div><p class="small muted">${t('fest.purnimaNote')}</p>${pu.shown.map(puRow).join('')}${more('fest-more-pu', pu.rest, puRow)}</div>`;
+  wireMore(view);
 }
 
 // ---------- Saved ----------
@@ -866,7 +905,7 @@ function route() {
       const key = reportKey(), req = lastReq && !lastReq.monthSystem ? { ...lastReq, monthSystem: S.monthSystem } : lastReq;
       return renderReport(view, { isCurrent: ((q) => () => !isStale(q))(navSeq), t, lang: S.lang, tz: tz(), cityName: S.city.name, region: S.region, base: BASE, esc, fmtTime, fmtTimeD, fmtDate, scoreRing, toast, call, lastReq: req, reportKey: key, webShop, payError: showPayError, access: () => muhurtaAccess(key), useCredit: (info) => useReportCredit(key, { req, label: info.label, city: info.city }) });
     }
-    case 'festivals': return renderFestivals();
+    case 'festivals': return renderFestivals(arg, rest[0]);
     case 'saved': return renderSaved();
     case 'settings': return renderSettings();
     case 'about': view.innerHTML = aboutHtml(t); return;

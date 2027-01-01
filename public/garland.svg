@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 54" width="160" height="54">
+  <!-- One swag of a marigold garland: it repeats along the top of the page. Drawn for ShubhDate. -->
+  <defs>
+    <g id="m">
+      <circle r="6.2" fill="#E8590C"/>
+      <g fill="#F59F00">
+        <circle cx="0" cy="-3.6" r="2.7"/><circle cx="3.4" cy="-1.1" r="2.7"/><circle cx="2.1" cy="2.9" r="2.7"/>
+        <circle cx="-2.1" cy="2.9" r="2.7"/><circle cx="-3.4" cy="-1.1" r="2.7"/>
+      </g>
+      <circle r="2.1" fill="#FFD43B"/>
+    </g>
+    <g id="y">
+      <circle r="5.4" fill="#F08C00"/>
+      <g fill="#FFD43B">
+        <circle cx="0" cy="-3.1" r="2.3"/><circle cx="2.9" cy="-1" r="2.3"/><circle cx="1.8" cy="2.5" r="2.3"/>
+        <circle cx="-1.8" cy="2.5" r="2.3"/><circle cx="-2.9" cy="-1" r="2.3"/>
+      </g>
+      <circle r="1.8" fill="#FFF3BF"/>
+    </g>
+    <path id="leaf" d="M0 0 C 3 3, 3 9, 0 13 C -3 9, -3 3, 0 0 Z" fill="#2F9E44"/>
+  </defs>
+  <!-- the string -->
+  <path d="M0 6 Q 80 52 160 6" fill="none" stroke="#7E2D3D" stroke-width="1.2" opacity=".55"/>
+  <!-- flowers along the swag: y = 6 + 46 * 4 * t * (1 - t) / 2 on the curve -->
+  <use href="#m" x="14" y="13.4"/>
+  <use href="#y" x="30" y="20"/>
+  <use href="#m" x="46" y="24.8"/>
+  <use href="#y" x="63" y="28"/>
+  <use href="#m" x="80" y="29"/>
+  <use href="#y" x="97" y="28"/>
+  <use href="#m" x="114" y="24.8"/>
+  <use href="#y" x="130" y="20"/>
+  <use href="#m" x="146" y="13.4"/>
+  <!-- the knot where two swags meet, with mango leaves and a hanging bud -->
+  <use href="#leaf" x="0" y="8" transform="rotate(14 0 8)"/>
+  <use href="#leaf" x="160" y="8" transform="rotate(-14 160 8)"/>
+  <use href="#leaf" x="0" y="8" transform="rotate(-14 0 8)"/>
+  <use href="#leaf" x="160" y="8" transform="rotate(14 160 8)"/>
+  <use href="#m" x="0" y="6"/>
+  <use href="#m" x="160" y="6"/>
+  <path d="M80 35 V 43" stroke="#7E2D3D" stroke-width="1" opacity=".55"/>
+  <use href="#y" x="80" y="46" transform="translate(80 46) scale(.7) translate(-80 -46)"/>
+</svg>

@@ -25,7 +25,9 @@ function pages(dir: string): string[] {
   }
   return out;
 }
-const ALL = pages('public');
+// G2-3: the embeddable widgets (public/widget/...) and the page that hands out their code (public/widgets/) are not
+// search pages of a guide; the widgets say noindex. engine/test/widgets.test.ts checks them.
+const ALL = pages('public').filter(p => !p.startsWith('public/widget/') && !p.startsWith('public/widgets/'));
 const unesc = (s: string) => s.replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
 const faqLd = (html: string) => {
   const m = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/);
@@ -54,7 +56,7 @@ describe('search pages', () => {
       const free = faqLd(html.replace(/\r\n/g, '\n')).find(([q]: string[]) => q === FREE_FAQ[l ?? 'en'][0]);
       if (free) { expect(free[1], p).toBe(FREE_FAQ[l ?? 'en'][1]); n++; }
     }
-    expect(n).toBe(81 + 3 + 3 + 3 + 12); // 81 star pages (the 3 hubs have no FAQ), kundli, vivah, griha, and the twelve 2027 list pages (G1-5)
+    expect(n).toBe(81 + 3 + 3 + 3 + 12 + 1); // 81 star pages (the 3 hubs have no FAQ), kundli, vivah, griha, the twelve 2027 list pages (G1-5) and the Toronto page
   });
 
   it('C2: no bare "Matches Drik Panchang"; 245 is always "test pairs"', () => {
@@ -159,10 +161,10 @@ describe('G1-5: the four 2027 lists in three languages', () => {
   const built = LISTS.flatMap(([, g]) => g.build());
   const file = (id: string, l: L) => `public${guidePath(id, l)}index.html`;
 
-  it('twelve new pages (105 in all); each committed page is exactly what its generator writes from the engine', () => {
+  it('twelve new pages (106 in all, with the Toronto page); each committed page is exactly what its generator writes from the engine', () => {
     expect(built.map(p => p.path).sort()).toEqual(LISTS.flatMap(([id]) => LANGS3.map(l => file(id, l))).sort());
     for (const p of built) expect(read(p.path), p.path).toBe(p.html);
-    expect(ALL.length).toBe(105);
+    expect(ALL.length).toBe(106);
   });
 
   it('the head: canonical is the page\'s own address as GitHub Pages serves it, hreflang en, hi, gu and x-default', () => {
@@ -177,8 +179,8 @@ describe('G1-5: the four 2027 lists in three languages', () => {
   });
 
   it('a date is on a page only when Drik Panchang\'s New Delhi list has it too; the dates that differ are left out', () => {
-    // festivals: all eleven agree (Holi was left out until its rule was fixed on 24 Dec 2026)
-    expect(FEST.LEFT_OUT).toEqual([]);
+    // festivals: all eleven that were read agree; the five added on 30 Dec 2026 wait until their 2027 dates are read there
+    expect(FEST.LEFT_OUT.map(([id, , drik]) => [id, drik])).toEqual(['raksha_bandhan', 'janmashtami', 'ganesh_chaturthi', 'navratri', 'dussehra'].map(id => [id, undefined]));
     expect(FEST.ROWS.length).toBe(11);
     for (const f of FEST.ROWS) expect(FEST.DRIK[f.id], f.id).toBe(f.date);
     const holi = festivalDefs().find(d => d.id === 'holi')!;
@@ -257,10 +259,10 @@ describe('G1-5: the four 2027 lists in three languages', () => {
     }
   });
 
-  it('sitemap.xml: 108 addresses, each once, the twelve new ones among them, and every address is a file the site serves', () => {
+  it('sitemap.xml: 110 addresses (G2-3c added /widgets/, then the Toronto page), each once, the twelve new ones among them, and every address is a file the site serves', () => {
     const locs = [...read('public/sitemap.xml').matchAll(/<loc>(.*?)<\/loc>/g)].map(m => m[1]);
-    expect(locs.length).toBe(108);
-    expect(new Set(locs).size).toBe(108);
+    expect(locs.length).toBe(110);
+    expect(new Set(locs).size).toBe(110);
     for (const [id] of LISTS) for (const l of LANGS3) expect(locs, `${id} ${l}`).toContain(`${SITE}${guidePath(id, l)}`);
     for (const loc of locs) {
       expect(loc.startsWith(`${SITE}/`), loc).toBe(true);

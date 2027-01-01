@@ -1,6 +1,6 @@
 /* ShubhDate service worker: offline shell. Precaches the entry, then caches every same-origin asset on first
    use (hashed Vite assets are immutable). Network-first for navigation so updates land on the next visit. */
-const VERSION = 'shubhdate-v41';
+const VERSION = 'shubhdate-v51';
 /* SHELL-RULES-START (engine/test/sw-shell.test.ts evaluates these two functions) */
 /** Is this navigation for the app itself: the app root, or its index.html? `scopePath` is the service worker's scope path ('/'). */
 function isAppShell(pathname, scopePath) {
@@ -9,6 +9,11 @@ function isAppShell(pathname, scopePath) {
 /** May this navigation response replace the cached app shell? Only the app's own page, answered 2xx, not through a redirect. */
 function shouldCacheShell(pathname, scopePath, res) {
   return isAppShell(pathname, scopePath) && !!res && res.ok === true && res.redirected !== true;
+}
+/** An embeddable widget (public/widget/...): its page, its script or its data file. The fetch handler leaves these to
+    the browser, so none of them is ever saved here (engine/test/widgets.test.ts runs this file to check). */
+function isWidget(pathname, scopePath) {
+  return pathname.startsWith(scopePath + 'widget/');
 }
 /* SHELL-RULES-END */
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/mark-84.png', './hero.webp', './report-lotus.webp', './privacy.html', './refunds.html', './pulse.js', './ios-hint.js'];
@@ -25,6 +30,7 @@ self.addEventListener('fetch', (e) => {
   const sameOrigin = url.origin === self.location.origin;
   const isFont = url.hostname.endsWith('gstatic.com') || url.hostname.endsWith('googleapis.com');
   if (!sameOrigin && !isFont) return;
+  if (sameOrigin && isWidget(url.pathname, new URL(self.registration.scope).pathname)) return;
   if (req.mode === 'navigate') {
     // cache: 'no-cache' revalidates with GitHub Pages every time, so a new deploy is never hidden behind the 10-minute HTTP cache.
     const scopePath = new URL(self.registration.scope).pathname;
